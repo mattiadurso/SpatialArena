@@ -922,7 +922,7 @@ class BenchmarkEvaluator:
 
         Args:
             items: Dataset selectors, each with 'task' and 'dataset' (and
-                optionally 'scenes', 'slurm_resources', ...).
+                optionally 'scenes', 'slurm_resources', 'env', ...).
             append: Add to the current selection instead of replacing it.
 
         Raises:
@@ -938,6 +938,10 @@ class BenchmarkEvaluator:
                 item["slurm_resources"] = _slurm_resources(
                     item["slurm_resources"],
                     where=f"dataset {item['task']}/{item['dataset']}")
+            if "env" in item and not isinstance(item["env"], dict):
+                raise TypeError(
+                    f"dataset {item['task']}/{item['dataset']}: env must be a "
+                    f"mapping, got {item['env']!r}")
         if append:
             self._selected_datasets.extend(items)
         else:
@@ -2376,6 +2380,10 @@ def _work_item(dataset_item: dict, model_item: dict, task: str, model_name: str,
     for key, value in model_item.items():
         if key not in ("name", "track"):
             run[key] = value
+    # A dataset's env (e.g. SpatialArena's MVRecon reconstruction backend)
+    # applies to every model run on it; a model's own env wins on conflicts.
+    if dataset_item.get("env"):
+        run["env"] = {**dataset_item["env"], **(model_item.get("env") or {})}
     if "slurm_resources" in dataset_item or "slurm_resources" in model_item:
         run["slurm_resources"] = merged_slurm_resources(
             dataset_item.get("slurm_resources"),

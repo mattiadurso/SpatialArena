@@ -297,6 +297,14 @@ if ! [[ "$CASE_PARALLELISM" =~ ^[0-9]+$ ]] || [ "$CASE_PARALLELISM" -lt 1 ]; the
 fi
 export CASE_PARALLELISM
 
+# KD-tree query workers per MVRecon case: the job's CPUs shared among the
+# concurrent cases (at least 1). MVRECON_METRIC_WORKERS overrides it.
+mvrecon_metric_workers() {
+    local cpus=${SLURM_CPUS_PER_TASK:-1}
+    local workers=$(( cpus / CASE_PARALLELISM ))
+    echo $(( workers > 0 ? workers : 1 ))
+}
+
 EXP_NAME=${EXP_NAME:-benchmark_sampled_${METHOD_ID}_${SLURM_JOB_ID:-manual}}
 REPORT_DIR=${REPORT_DIR:-$BENCHMARK_EVAL_ROOT/reports/benchmark_sampled_reports/$EXP_NAME/$METHOD_ID}
 # All checkpoints (HF-hub-style and previously-local-file-style alike) are
@@ -1345,7 +1353,8 @@ run_inference_once() {
         cmd+=(--spatial_policy "$SPATIAL_POLICY")
     fi
 
-    MPLCONFIGDIR=$BENCHMARK_TMP_ROOT/matplotlib-cache "${cmd[@]}"
+    # BENCHMARK_TASK: methods with a task-specific protocol read it (LoopMap's and Solv3R's SLAM settings).
+    BENCHMARK_TASK=$canonical_task MPLCONFIGDIR=$BENCHMARK_TMP_ROOT/matplotlib-cache "${cmd[@]}"
 }
 
 verify_case() {
@@ -1395,7 +1404,7 @@ evaluate_case() {
         MVRecon)
             "$PYTHON" -m spatialarena.eval.mvrecon_evaluator \
                 --spatialarena_backend "${SPATIALARENA_MVRECON_BACKEND:-tsdf}" \
-                --metric_workers "${MVRECON_METRIC_WORKERS:-1}" \
+                --metric_workers "${MVRECON_METRIC_WORKERS:-$(mvrecon_metric_workers)}" \
                 --metric_chunk_points "${MVRECON_METRIC_CHUNK_POINTS:-262144}" \
                 --benchmark_root "$BENCHMARK_ROOT" \
                 --experiment_root "$EXP_ROOT" \

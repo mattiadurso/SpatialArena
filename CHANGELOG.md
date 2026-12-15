@@ -14,8 +14,13 @@ SpatialArena changes. The history before the split is in FeedForward-Benchmark's
   - `PI4` (yyfz/Pi4): geometry heads only, metric scale applied, intrinsics fitted to its camera-frame points. It
     needs torch 2.12.1, so its inference runs in its own `pi4` env (`scripts/slurm/build_pi4_env.sh`); the engine's
     new `INFER_PYTHON` picks it, and evaluation stays in `si_bench`.
-  Each is restored to the source images from its own loader's resize. On SLAM they are attempted on the short and
-  long ranges until their frame budget is measured.
+  Each is restored to the source images from its own loader's resize. On SLAM they are attempted on every range,
+  the large one included. LoopMap follows its paper's SLAM protocol (memory-efficient inference with host offload
+  above 1M patches, every second frame above 2.0M patches with interpolated poses), and Solv3R runs its official
+  streaming solver (`L8`) there. The engine passes the case's task to inference as `BENCHMARK_TASK`.
+- Config dataset entries take an `env` mapping, applied to every model run on that dataset (a model's own `env` wins).
+  `full_mvrecon.yaml` and `all_tracks.yaml` use it to score SpatialArena MVRecon by direct backprojection
+  (`SPATIALARENA_MVRECON_BACKEND: direct_backprojection`); the engine default stays TSDF.
 - `models.utils`: `pure_resize_transforms` (moved from `pi3.py`), `patch_grid_crop_transforms` and
   `intrinsics_from_camera_points`.
 

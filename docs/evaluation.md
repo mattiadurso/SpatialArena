@@ -1158,7 +1158,9 @@ env:
   FFB_SCORE_MEMORY_TRACE: '1'
 ```
 
-Workers and chunk sizes must be positive. Memory tracing is off by default.
+Workers and chunk sizes must be positive. Without `MVRECON_METRIC_WORKERS`
+the engine uses the job's CPUs divided by `CASE_PARALLELISM` (at least 1);
+the worker count does not change any metric. Memory tracing is off by default.
 When enabled, JSON log lines identify input preparation, TSDF integration,
 mesh extraction, GT loading, and nearest-neighbor batches, with process peak
 RSS in KiB on Linux. This is a cumulative CPU-memory high-water mark, not GPU
@@ -1177,7 +1179,7 @@ instead of returning NaN. The nonempty DTU metric computation is unchanged.
 An empty reconstruction remains a failed case; it must not disappear from the
 reported expected coverage.
 
-#### SpatialArena direct backprojection (optional)
+#### SpatialArena direct backprojection
 
 The MVRecon registry and canonical list include the six SpatialArena cases.
 Their metadata and assets are under `<benchmark_root>/MVRecon/spatialarena`.
@@ -1188,9 +1190,13 @@ fused up to: 20 m indoors, 100 m outdoors, with per-scene exceptions in
 `spatialarena/eval/mvrecon_evaluator.py`). Backprojection uses the same
 maximum depth and downsampling size.
 
-To opt in, set `SPATIALARENA_MVRECON_BACKEND: direct_backprojection` in the
-YAML model environment. This setting only affects SpatialArena; DTU and all
-other datasets continue using TSDF. Direct backprojection uses aligned
+SpatialArena MVRecon is scored by direct backprojection. The benchmark configs
+(`configs/benchmark/full_mvrecon.yaml`, `all_tracks.yaml`) set
+`SPATIALARENA_MVRECON_BACKEND: direct_backprojection` in the SpatialArena
+dataset entry's `env`, which applies to every model run on that dataset (a
+model's own `env` wins on conflicts). The engine default stays TSDF, so a
+config without that entry scores SpatialArena by TSDF. This setting only
+affects SpatialArena; DTU and all other datasets continue using TSDF. Direct backprojection uses aligned
 camera-Z depths, intrinsics and world-to-camera poses, and retains the first
 valid point per voxel in view/pixel order. It skips TSDF surface fusion and
 mesh sampling, so it is a **different reconstruction protocol**, not an

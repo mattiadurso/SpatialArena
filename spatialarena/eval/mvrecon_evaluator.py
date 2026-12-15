@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
+import os
 import pathlib
 import re
 import sys
@@ -1110,8 +1111,26 @@ def backproject_depths_to_pointcloud(
             protocol.down_sample <= 0):
         raise ValueError("Direct backprojection requires positive chunk_pixels "
                          "and down_sample")
-    points = np.empty((0, 3), dtype=np.float64)
-    colors = np.empty((0, 3), dtype=np.float64)
+    # Each view keeps its own first point per voxel; the views' survivors are
+    # then deduplicated together in view order, every `compact_views` views
+    # and at the end. A voxel's global first point is its first point in the
+    # first view that reaches it, so this equals deduplicating all points at
+    # once, without holding every raw point or re-sorting the whole cloud
+    # after each view.
+    compact_views = 16
+    kept_points: list[np.ndarray] = []
+    kept_colors: list[np.ndarray] = []
+    retained = 0
+
+    def compact():
+        points = np.concatenate(kept_points)
+        colors = np.concatenate(kept_colors)
+        bins = np.floor(points / protocol.down_sample).astype(np.int64)
+        first = _first_per_voxel(bins)
+        kept_points[:] = [points[first]]
+        kept_colors[:] = [colors[first]]
+        return len(first)
+
     for view_index, (depth, image, intrinsic, w2c) in enumerate(
             zip(depths, images, intrinsics, extrinsics)):
         depth = np.asarray(depth)
@@ -1139,18 +1158,23 @@ def backproject_depths_to_pointcloud(
             view_colors.append(
                 image.reshape(-1, 3)[indices].astype(np.float64) / 255.0)
         if view_points:
-            combined = np.concatenate([points, *view_points])
-            combined_colors = np.concatenate([colors, *view_colors])
-            bins = np.floor(combined / protocol.down_sample).astype(np.int64)
-            _, indices = np.unique(bins, axis=0, return_index=True)
-            indices.sort()
-            points, colors = combined[indices], combined_colors[indices]
-            del combined, combined_colors, bins, view_points, view_colors
-        if (view_index + 1) % 10 == 0:
+            view_points = np.concatenate(view_points)
+            view_colors = np.concatenate(view_colors)
+            first = _first_per_voxel(
+                np.floor(view_points / protocol.down_sample).astype(np.int64))
+            kept_points.append(view_points[first])
+            kept_colors.append(view_colors[first])
+            del view_points, view_colors, first
+        if (view_index + 1) % compact_views == 0 and kept_points:
+            retained = compact()
             _memory_trace("backprojection_view",
                           views=view_index + 1,
-                          retained_points=len(points))
-    return points, colors
+                          retained_points=retained)
+    if not kept_points:
+        return np.empty((0, 3), dtype=np.float64), np.empty((0, 3),
+                                                            dtype=np.float64)
+    compact()
+    return kept_points[0], kept_colors[0]
 
 
 def fuse_depths_to_pointcloud(
@@ -1240,14 +1264,45 @@ def load_point_cloud_array(path: pathlib.Path,
     return points[np.isfinite(points).all(axis=1)]
 
 
+# Voxel indices are packed into one int64 key, 21 bits per axis: +-2^20 voxels
+# (8 km at SpatialArena's 7.8 mm voxels). Wider clouds fall back to row-wise
+# np.unique, which gives the same result much more slowly.
+_VOXEL_KEY_BITS = 21
+_VOXEL_KEY_OFFSET = 1 << (_VOXEL_KEY_BITS - 1)
+
+
+def _voxel_keys(bins: np.ndarray) -> np.ndarray | None:
+    """Packs [N, 3] int64 voxel indices into unique int64 keys.
+
+    Returns:
+        The [N] keys, or None if an index is out of the packable range.
+    """
+    if len(bins) and (bins.min() < -_VOXEL_KEY_OFFSET or
+                      bins.max() >= _VOXEL_KEY_OFFSET):
+        return None
+    shifted = bins + _VOXEL_KEY_OFFSET
+    return ((shifted[:, 0] << (2 * _VOXEL_KEY_BITS)) |
+            (shifted[:, 1] << _VOXEL_KEY_BITS) | shifted[:, 2])
+
+
+def _first_per_voxel(bins: np.ndarray) -> np.ndarray:
+    """Returns the sorted indices of each voxel's first row in `bins`."""
+    keys = _voxel_keys(bins)
+    if keys is None:
+        _, first = np.unique(bins, axis=0, return_index=True)
+    else:
+        _, first = np.unique(keys, return_index=True)
+    first.sort()
+    return first
+
+
 def voxel_downsample_points(points: np.ndarray,
                             voxel_size: float | None) -> np.ndarray:
     """Keeps the first point (in input order) of each voxel."""
     if voxel_size is None or voxel_size <= 0 or len(points) == 0:
         return points
     bins = np.floor(points / float(voxel_size)).astype(np.int64)
-    _, unique_indices = np.unique(bins, axis=0, return_index=True)
-    return points[np.sort(unique_indices)]
+    return points[_first_per_voxel(bins)]
 
 
 def compute_reconstruction_metrics(
@@ -1580,16 +1635,23 @@ class FusedPrediction:
 GT_REACH_PERCENTILE = 99.9
 
 
-def gt_camera_reach_mask(
-        pred_points: np.ndarray,
-        gt_points: np.ndarray,
-        camera_centers: np.ndarray,
-        percentile: float = GT_REACH_PERCENTILE) -> tuple[np.ndarray, float]:
+def gt_camera_reach_mask(pred_points: np.ndarray,
+                         gt_points: np.ndarray,
+                         camera_centers: np.ndarray,
+                         percentile: float = GT_REACH_PERCENTILE,
+                         workers: int = 1) -> tuple[np.ndarray, float]:
     """Masks the predicted points within the GT cloud's reach from the cameras.
 
     The reach is the `percentile` of the GT points' distance to their nearest
     camera (the same cameras), so the prediction is scored on the region the
     GT covers, as ScanNet++'s bounding-box crop does for its scans.
+
+    Args:
+        pred_points: Predicted points.
+        gt_points: GT points.
+        camera_centers: The views' camera centers.
+        percentile: Percentile of the GT points' camera distance kept.
+        workers: KD-tree query workers.
 
     Returns:
         (mask of the predicted points no farther from their nearest camera
@@ -1598,10 +1660,13 @@ def gt_camera_reach_mask(
     if len(pred_points) == 0 or len(gt_points) == 0 or len(camera_centers) == 0:
         return np.ones(len(pred_points), dtype=bool), float("inf")
     tree = KDTree(np.asarray(camera_centers, dtype=np.float64).reshape(-1, 3))
-    gt_distance, _ = tree.query(np.asarray(gt_points, dtype=np.float64), k=1)
+    gt_distance, _ = tree.query(np.asarray(gt_points, dtype=np.float64),
+                                k=1,
+                                workers=workers)
     reach = float(np.percentile(gt_distance, percentile))
     pred_distance, _ = tree.query(np.asarray(pred_points, dtype=np.float64),
-                                  k=1)
+                                  k=1,
+                                  workers=workers)
     return pred_distance <= reach, reach
 
 
@@ -1751,8 +1816,12 @@ def fuse_prediction_in_gt_frame(
         # geometry was scored as error (masked-depth precision 1%, accuracy
         # 40 m) and depth too short scored best. Keep only the predicted
         # points the GT cloud's own reach from the cameras covers.
-        keep, reach = gt_camera_reach_mask(pred_points, gt_points, gt_c2w[:, :3,
-                                                                          3])
+        # Nearest-camera queries for every predicted point (hundreds of
+        # millions with direct backprojection) on all the job's cores.
+        keep, reach = gt_camera_reach_mask(pred_points,
+                                           gt_points,
+                                           gt_c2w[:, :3, 3],
+                                           workers=len(os.sched_getaffinity(0)))
         pred_points, pred_colors = pred_points[keep], pred_colors[keep]
         fusion_metadata["gt_reach_crop_m"] = reach
         fusion_metadata["crop_kept_fraction"] = _kept_fraction(keep)

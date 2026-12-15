@@ -59,6 +59,47 @@ def test_select_datasets_requires_task_and_dataset():
         bench.select_datasets([{"dataset": "marigold"}])
 
 
+def test_dataset_env_reaches_every_model_and_model_env_wins():
+    # pylint: disable-next=protected-access
+    from spatialarena.evaluator import _work_item
+    dataset = {
+        "task": "MVRecon",
+        "dataset": "spatialarena",
+        "env": {
+            "SPATIALARENA_MVRECON_BACKEND": "direct_backprojection",
+            "SHARED": "dataset"
+        }
+    }
+    plain = _work_item(dataset, {"name": "PI4"}, "MVRecon", "PI4", "rgb")
+    assert plain["env"] == {
+        "SPATIALARENA_MVRECON_BACKEND": "direct_backprojection",
+        "SHARED": "dataset"
+    }
+    own = _work_item(dataset, {
+        "name": "VGGT",
+        "env": {
+            "SHARED": "model"
+        }
+    }, "MVRecon", "VGGT", "rgb")
+    assert own["env"] == {
+        "SPATIALARENA_MVRECON_BACKEND": "direct_backprojection",
+        "SHARED": "model"
+    }
+    assert "env" not in _work_item({
+        "task": "MVRecon",
+        "dataset": "dtu"
+    }, {"name": "PI4"}, "MVRecon", "PI4", "rgb")
+
+
+def test_select_datasets_rejects_non_mapping_env():
+    with pytest.raises(TypeError):
+        BenchmarkEvaluator().select_datasets([{
+            "task": "MVRecon",
+            "dataset": "spatialarena",
+            "env": "x"
+        }])
+
+
 def test_select_datasets_replace_vs_append():
     bench = BenchmarkEvaluator()
     bench.select_datasets([{"task": "MonoDepth", "dataset": "marigold"}])

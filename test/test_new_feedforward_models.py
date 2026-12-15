@@ -124,3 +124,112 @@ def test_pi4_applies_its_metric_scale_to_depth_poses_and_points():
                                local.numpy() * scale + [scale, 0, 0],
                                atol=1e-5)
     assert model.metric_scales == [scale]
+
+
+def test_loopmap_slam_stride_follows_the_paper_patch_threshold():
+    from spatialarena.models import loopmap as loopmap_model
+
+    # 496x240 SLAM frames: 31 x 15 = 465 patches each.
+    assert loopmap_model.slam_keyframe_stride(4_300, 465) == 1  # 2.0M patches
+    assert loopmap_model.slam_keyframe_stride(4_302, 465) == 2
+    assert loopmap_model.slam_keyframe_stride(18_846, 465) == 2
+
+
+class _FakeReconstruction:
+
+    def __init__(self, num_frames, height, width):
+        self.camera_to_world = torch.eye(4).repeat(num_frames, 1, 1)
+        self.camera_to_world[:, 0, 3] = torch.arange(num_frames) * 2.0
+        self.intrinsics = torch.tensor([[10.0, 0, 4], [0, 10.0, 3],
+                                        [0, 0, 1]]).repeat(num_frames, 1, 1)
+        self.depth = torch.ones(num_frames, height, width)
+        self.points = torch.zeros(num_frames, height, width, 3)
+        self.refinement_steps = 3
+
+
+class _FakeLoopMapper:
+    """Stands in for loopmap.LoopMapper: one result per input frame."""
+
+    def __init__(self):
+        self.model = argparse.Namespace(memory_efficient_inference=None)
+        self.frames_seen = []
+
+    def loop(self, images, max_steps=None, **kwargs):
+        del max_steps, kwargs
+        self.frames_seen.append(images.shape[0])
+        recon = _FakeReconstruction(images.shape[0], images.shape[-2],
+                                    images.shape[-1])
+        return argparse.Namespace(primary=recon,
+                                  reconstructions={3: recon},
+                                  stop_step=3,
+                                  state=None)
+
+
+def test_loopmap_slam_reconstructs_every_second_frame_and_interpolates(
+        monkeypatch):
+    loopmap = pytest.importorskip("loopmap")
+    from loopmap import slam as loopmap_slam
+
+    from spatialarena.models import loopmap as loopmap_model
+
+    monkeypatch.setenv("BENCHMARK_TASK", "SLAM")
+    monkeypatch.setattr(loopmap_model, "SLAM_SUBSAMPLE_ABOVE_PATCHES", 10)
+    adapter = loopmap_model.LoopMap.__new__(loopmap_model.LoopMap)
+    adapter.args = argparse.Namespace(max_steps=8)
+    adapter.model = _FakeLoopMapper()
+    adapter.memory_efficient_cls = loopmap.MemoryEfficientInference
+    adapter.loopmap_slam = loopmap_slam
+    adapter.steps, adapter.slam_strides = [], []
+    images = torch.zeros(7, 3, 16, 32)  # 2 patches per frame: 14 > 10
+
+    prediction = adapter.forward(argparse.Namespace(data=images))
+
+    me = adapter.model.model.memory_efficient_inference
+    assert (me.chunk_tokens, me.host_offload_above_patches) == (65_536,
+                                                                1_000_000)
+    assert adapter.model.frames_seen == [4]  # frames 0, 2, 4, 6
+    assert prediction.extra["depth_frames"] == [0, 2, 4, 6]
+    assert prediction.depth.shape[0] == 4
+    assert prediction.extrinsics_w2c.shape[0] == 7
+    # Keyframe k sits at x = 2k; frame 3 lies halfway between keyframes 1 and 2.
+    c2w = np.linalg.inv(np.asarray(prediction.extrinsics_w2c, np.float64))
+    np.testing.assert_allclose(c2w[:, 0, 3], [0, 1, 2, 3, 4, 5, 6], atol=1e-5)
+
+
+def test_solv3r_streams_slam_sequences(monkeypatch):
+    from spatialarena.models import solv3r as solv3r_model
+
+    calls = {}
+
+    def run_stream(model, frames, config, depth=False):
+        calls.update(model=model,
+                     frames=frames.shape[0],
+                     config=config,
+                     depth=depth)
+        count = frames.shape[0]
+        intrinsics = np.tile(np.array([[10.0, 0, 4], [0, 10.0, 3], [0, 0, 1]]),
+                             (count, 1, 1))
+        return argparse.Namespace(c2w=np.tile(np.eye(4), (count, 1, 1)),
+                                  intrinsics=intrinsics,
+                                  depth=np.ones((count, 6, 8)),
+                                  depth_conf=np.ones((count, 6, 8)))
+
+    monkeypatch.setenv("BENCHMARK_TASK", "SLAM")
+    adapter = solv3r_model.Solv3R.__new__(solv3r_model.Solv3R)
+    adapter.args = argparse.Namespace(stream_config="L8", calls=16)
+    adapter.model = object()
+    adapter.solv3r = {"run_stream": run_stream}
+    adapter.streaming = False
+
+    prediction = adapter.forward(
+        argparse.Namespace(data=torch.zeros(9, 3, 6, 8)))
+
+    assert calls == {
+        "model": adapter.model,
+        "frames": 9,
+        "config": "L8",
+        "depth": True
+    }
+    assert prediction.depth.shape == (9, 6, 8)
+    assert prediction.points.shape == (9, 6, 8, 3)
+    assert adapter.streaming

@@ -807,6 +807,20 @@ class BaseModel(abc.ABC):
         """Exports dense points, depth and COLMAP cameras of one call."""
         args = self.args
         prediction, inputs = self.predict(self.image_paths)
+        # A method that reconstructs only some frames (LoopMap's keyframes on
+        # long SLAM sequences) lists them in extra["depth_frames"]: its depth,
+        # points and colors cover those frames, its cameras every frame.
+        depth_frames = prediction.extra.get("depth_frames")
+        export_depth = args.export_depth
+        if depth_frames is not None:
+            if prediction.points is None:
+                raise ValueError(f"{self.name}: depth_frames needs point maps")
+            if export_depth:
+                utils.export_depth_predictions(
+                    args.output_path,
+                    [self.image_paths[index] for index in depth_frames],
+                    prediction.depth, prediction.confidence)
+            export_depth = False
         utils.export_standard_artifacts(
             method=self.method_label,
             output_path=args.output_path,
@@ -818,7 +832,7 @@ class BaseModel(abc.ABC):
             confidence=prediction.confidence,
             extrinsics_w2c=prediction.extrinsics_w2c,
             intrinsics=prediction.intrinsics,
-            export_depth=args.export_depth,
+            export_depth=export_depth,
             export_colmap=args.export_colmap,
             depth_only=False,
             colmap_model_subdir=args.colmap_model_subdir,

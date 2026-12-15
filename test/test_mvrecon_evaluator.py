@@ -901,7 +901,7 @@ def test_cli_and_engine_expose_execution_parameters():
         Path(__file__).resolve().parents[1] /
         'spatialarena/templates/_engine/run_method_case_list.sh').read_text(
             encoding='utf-8')
-    assert '--metric_workers "${MVRECON_METRIC_WORKERS:-1}"' in engine
+    assert '--metric_workers "${MVRECON_METRIC_WORKERS:-$(mvrecon_metric_workers)}"' in engine
     assert '--metric_chunk_points "${MVRECON_METRIC_CHUNK_POINTS:-262144}"' in engine
 
 
@@ -1033,6 +1033,82 @@ def test_backprojection_w2c_intrinsics_and_invalid_pixels(stacked):
     )
     np.testing.assert_allclose(points, [[10, 19, 32], [10, 20, 34]])
     np.testing.assert_allclose(colors, [[1, 0, 0], [0, 1, 0]])
+
+
+def _reference_backprojection(depths, images, intrinsics, extrinsics, protocol):
+    """The former implementation: row-wise np.unique after every view."""
+    points = np.empty((0, 3))
+    colors = np.empty((0, 3))
+    for depth, image, k, w2c in zip(depths, images, intrinsics, extrinsics):
+        height, width = depth.shape
+        values = depth.reshape(-1)
+        valid = (np.isfinite(values) & (values > 0) &
+                 (values <= protocol.max_depth))
+        indices = np.flatnonzero(valid)
+        pixels = np.column_stack(
+            (indices % width, indices // width, np.ones(len(indices))))
+        c2w = np.linalg.inv(w2c)
+        world = ((pixels @ np.linalg.inv(k).T) *
+                 values[valid, None]) @ c2w[:3, :3].T + c2w[:3, 3]
+        combined = np.concatenate([points, world])
+        combined_colors = np.concatenate(
+            [colors, image.reshape(-1, 3)[indices] / 255.0])
+        bins = np.floor(combined / protocol.down_sample).astype(np.int64)
+        _, first = np.unique(bins, axis=0, return_index=True)
+        first.sort()
+        points, colors = combined[first], combined_colors[first]
+    return points, colors
+
+
+@pytest.mark.parametrize('views', [3, 40])
+def test_backprojection_matches_reference_dedup(views):
+    rng = np.random.default_rng(views)
+    depths = [
+        rng.uniform(0.5, 4.0, (12, 16)).astype(np.float32) for _ in range(views)
+    ]
+    depths[1][3, 4] = np.nan
+    images = [
+        rng.integers(0, 256, (12, 16, 3), dtype=np.uint8) for _ in range(views)
+    ]
+    k = np.array([[10.0, 0, 8], [0, 10.0, 6], [0, 0, 1]])
+    extrinsics = []
+    for _ in range(views):
+        w2c = np.eye(4)
+        w2c[:3, :3] = Rotation.from_euler('xyz', rng.normal(0, .05,
+                                                            3)).as_matrix()
+        w2c[:3, 3] = rng.normal(0, .05, 3)
+        extrinsics.append(w2c)
+    protocol = mvrecon_eval.MVReconProtocol(max_depth=3.5, down_sample=.05)
+    intrinsics = np.repeat(k[None], views, axis=0)
+    points, colors = mvrecon_eval.backproject_depths_to_pointcloud(
+        depths,
+        images,
+        intrinsics,
+        np.array(extrinsics),
+        protocol,
+        chunk_pixels=50)
+    expected, expected_colors = _reference_backprojection(
+        depths, images, intrinsics, extrinsics, protocol)
+    assert len(points) < sum(d.size for d in depths)
+    np.testing.assert_allclose(points, expected, rtol=0, atol=1e-12)
+    np.testing.assert_array_equal(colors, expected_colors)
+
+
+def test_voxel_downsample_packed_keys_match_rowwise_unique():
+    rng = np.random.default_rng(0)
+    points = rng.normal(0, 3, (5000, 3))
+    bins = np.floor(points / .2).astype(np.int64)
+    _, first = np.unique(bins, axis=0, return_index=True)
+    np.testing.assert_array_equal(
+        mvrecon_eval.voxel_downsample_points(points, .2),
+        points[np.sort(first)])
+    # Beyond the packable range the row-wise fallback gives the same result.
+    far = points * 1e6
+    bins = np.floor(far / .2).astype(np.int64)
+    assert mvrecon_eval._voxel_keys(bins) is None
+    _, first = np.unique(bins, axis=0, return_index=True)
+    np.testing.assert_array_equal(mvrecon_eval.voxel_downsample_points(far, .2),
+                                  far[np.sort(first)])
 
 
 def test_variable_shapes_incremental_dedup_matches_full_cloud():

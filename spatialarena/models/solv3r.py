@@ -12,9 +12,18 @@ As in Solv3R's offline benchmark (paper Table 1, eval/offline.py): all views
 are solved together with --calls calls of the looped block (16), the cameras
 are fitted to the predicted rays, and the world points are the depth maps
 unprojected with those cameras.
+
+On the SLAM track the sequence is solved with Solv3R's streaming solver
+instead (`solv3r.streaming.run_stream`, the setting of its own streaming
+camera-pose evaluation, eval/streaming.py): preset --stream_config (L8), one
+frame at a time, each frame answered on arrival in the first frame's frame;
+the poses on arrival are exported, as that evaluation scores them, with each
+frame's depth on arrival.
 """
 
 from __future__ import annotations
+
+import os
 
 from spatialarena.models import base
 from spatialarena.models import registry
@@ -46,20 +55,28 @@ class Solv3R(base.BaseModel):
             type=int,
             default=16,
             help="Calls of the looped block (16 in the paper's Table 1).")
+        parser.add_argument(
+            "--stream_config",
+            choices=("L8", "L4", "S4"),
+            default="L8",
+            help="Streaming preset on the SLAM track (eval/streaming.py).")
 
     def __init__(self, args):
         super().__init__(args)
         self.solv3r = None
+        self.streaming = False
 
     def load(self, device):
         import solv3r  # pylint: disable=import-outside-toplevel
         from solv3r import images as solv3r_images  # pylint: disable=import-outside-toplevel
         from solv3r import model as solv3r_model  # pylint: disable=import-outside-toplevel
+        from solv3r import streaming as solv3r_streaming  # pylint: disable=import-outside-toplevel
 
         self.solv3r = {
             "model_size": solv3r_images.model_size,
             "load_images": solv3r_images.load_images,
             "cameras_from_rays": solv3r_model.cameras_from_rays,
+            "run_stream": solv3r_streaming.run_stream,
         }
         return solv3r.Solv3R.from_pretrained(self.args.ckpt_path, device=device)
 
@@ -84,6 +101,8 @@ class Solv3R(base.BaseModel):
 
     def forward(self, inputs):
         images = inputs.data
+        if os.environ.get("BENCHMARK_TASK") == "SLAM":
+            return self._forward_streaming(images)
         ctx = self.model.encode(images)
         state = self.model.solve(ctx, calls=self.args.calls)
         pred = self.model.decode(state, ctx)
@@ -104,9 +123,33 @@ class Solv3R(base.BaseModel):
             colors=utils.colors_from_torch_images(images),
         )
 
+    def _forward_streaming(self, images):
+        """Solves a SLAM sequence with Solv3R's streaming solver."""
+        self.streaming = True
+        result = self.solv3r["run_stream"](self.model,
+                                           images,
+                                           self.args.stream_config,
+                                           depth=True)
+        depth = result.depth.astype("float32")
+        extrinsics = utils.c2w_to_w2c(result.c2w.astype("float32"))
+        intrinsics = result.intrinsics.astype("float32")
+        return base.Prediction(
+            depth=depth,
+            confidence=result.depth_conf.astype("float32"),
+            extrinsics_w2c=extrinsics,
+            intrinsics=intrinsics,
+            points=utils.unproject_depths_to_world(depth, extrinsics,
+                                                   intrinsics),
+            colors=utils.colors_from_torch_images(images),
+        )
+
     def metrics_extra(self, depth_only, images_per_run=None):
         extra = super().metrics_extra(depth_only, images_per_run)
         extra["patch_size"] = PATCH_SIZE
         extra["calls"] = self.args.calls
-        extra["cameras"] = "fitted to the predicted rays"
+        if self.streaming:
+            extra["mode"] = f"streaming {self.args.stream_config}"
+            extra["cameras"] = "on arrival (run_stream c2w)"
+        else:
+            extra["cameras"] = "fitted to the predicted rays"
         return extra

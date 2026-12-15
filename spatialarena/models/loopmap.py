@@ -9,15 +9,38 @@ to each source image. On the SLAM protocol's fixed-size inputs the frames are
 only center-cropped to the patch grid. The loop stops adaptively (LoopMap's
 latent-token rule, at most --max_steps passes); its primary result is
 exported. LoopMap predicts no confidence.
+
+On the SLAM track the paper's SLAM protocol (appendix M) applies, through
+LoopMap's own code: the whole sequence runs with its memory-efficient
+inference (global attention in chunks of 65,536 query tokens; image tokens
+and latent state in host memory above 1M patches), and a sequence above 2.0M
+patches (frames x 16-pixel patches per frame) is reconstructed on every
+second frame with `loopmap.slam.run_keyframe_slam`, which interpolates the
+skipped frames' cameras (rotation by slerp, translation and intrinsics
+linearly). Depth and points then exist for the reconstructed frames only.
 """
 
 from __future__ import annotations
+
+import os
 
 from spatialarena.models import base
 from spatialarena.models import registry
 from spatialarena.models import utils
 
 PATCH_SIZE = 16
+# LoopMap's SLAM protocol (paper appendix M).
+SLAM_CHUNK_TOKENS = 65_536
+SLAM_HOST_OFFLOAD_ABOVE_PATCHES = 1_000_000
+SLAM_SUBSAMPLE_ABOVE_PATCHES = 2_000_000
+SLAM_SUBSAMPLE_STRIDE = 2
+
+
+def slam_keyframe_stride(num_frames: int, patches_per_frame: int) -> int:
+    """Returns the protocol's frame stride: 2 above 2.0M patches, else 1."""
+    if num_frames * patches_per_frame > SLAM_SUBSAMPLE_ABOVE_PATCHES:
+        return SLAM_SUBSAMPLE_STRIDE
+    return 1
 
 
 @registry.register_model
@@ -41,8 +64,9 @@ class LoopMap(base.BaseModel):
         parser.add_argument(
             "--max_steps",
             type=int,
-            default=32,
-            help="Most loop passes; the adaptive rule usually stops earlier.")
+            default=int(os.environ.get("LOOPMAP_MAX_STEPS", 32)),
+            help=("Most loop passes; the adaptive rule usually stops earlier "
+                  "(default: $LOOPMAP_MAX_STEPS, else 32)."))
         parser.add_argument(
             "--memory_efficient_above",
             type=int,
@@ -54,14 +78,18 @@ class LoopMap(base.BaseModel):
         super().__init__(args)
         self.load_images = None
         self.memory_efficient_cls = None
+        self.loopmap_slam = None
         self.steps = []
+        self.slam_strides = []
 
     def load(self, device):
         # pylint: disable=import-outside-toplevel
         import loopmap
+        from loopmap import slam as loopmap_slam
 
         self.load_images = loopmap.load_images
         self.memory_efficient_cls = loopmap.MemoryEfficientInference
+        self.loopmap_slam = loopmap_slam
         return loopmap.LoopMapper.from_pretrained(self.args.ckpt_path,
                                                   device=device)
 
@@ -86,6 +114,8 @@ class LoopMap(base.BaseModel):
 
     def forward(self, inputs):
         images = inputs.data
+        if os.environ.get("BENCHMARK_TASK") == "SLAM":
+            return self._forward_slam(images)
         threshold = self.args.memory_efficient_above
         self.model.model.memory_efficient_inference = (
             self.memory_efficient_cls()
@@ -102,9 +132,58 @@ class LoopMap(base.BaseModel):
             colors=utils.colors_from_torch_images(images),
         )
 
+    def _forward_slam(self, images):
+        """Runs the paper's SLAM protocol (module docstring) on a sequence."""
+        num_frames = images.shape[0]
+        patches = (images.shape[-2] // PATCH_SIZE) * (images.shape[-1] //
+                                                      PATCH_SIZE)
+        self.model.model.memory_efficient_inference = self.memory_efficient_cls(
+            chunk_tokens=SLAM_CHUNK_TOKENS,
+            host_offload_above_patches=SLAM_HOST_OFFLOAD_ABOVE_PATCHES)
+        stride = slam_keyframe_stride(num_frames, patches)
+        self.slam_strides.append(stride)
+        if stride == 1:
+            result = self.model.loop(images,
+                                     max_steps=self.args.max_steps).primary
+            self.steps.append(int(result.refinement_steps))
+            c2w = utils.as_numpy(result.camera_to_world).astype("float32")
+            return base.Prediction(
+                depth=utils.as_numpy(result.depth).astype("float32"),
+                extrinsics_w2c=utils.c2w_to_w2c(c2w),
+                intrinsics=utils.as_numpy(result.intrinsics).astype("float32"),
+                points=utils.as_numpy(result.points).astype("float32"),
+                colors=utils.colors_from_torch_images(images),
+            )
+        keyframes = self.loopmap_slam.keyframe_positions(num_frames, stride)
+        keyframe_images = images[keyframes]
+        slam = self.loopmap_slam.run_keyframe_slam(
+            self.model,
+            keyframe_images,
+            keyframes,
+            num_frames,
+            max_steps=self.args.max_steps)
+        primary = slam.loop.reconstructions[slam.trajectory_step]
+        self.steps.append(int(primary.refinement_steps))
+        c2w = slam.camera_to_world.astype("float32")
+        return base.Prediction(
+            depth=utils.as_numpy(primary.depth).astype("float32"),
+            extrinsics_w2c=utils.c2w_to_w2c(c2w),
+            intrinsics=slam.intrinsics.astype("float32"),
+            points=utils.as_numpy(primary.points).astype("float32"),
+            colors=utils.colors_from_torch_images(keyframe_images),
+            extra={"depth_frames": [int(index) for index in keyframes]},
+        )
+
     def metrics_extra(self, depth_only, images_per_run=None):
         extra = super().metrics_extra(depth_only, images_per_run)
         extra["patch_size"] = PATCH_SIZE
         extra["max_steps"] = self.args.max_steps
         extra["refinement_steps"] = self.steps
+        if self.slam_strides:
+            extra["slam_protocol"] = {
+                "memory_efficient_chunk_tokens": SLAM_CHUNK_TOKENS,
+                "host_offload_above_patches": SLAM_HOST_OFFLOAD_ABOVE_PATCHES,
+                "subsample_above_patches": SLAM_SUBSAMPLE_ABOVE_PATCHES,
+                "frame_strides": self.slam_strides,
+            }
         return extra
