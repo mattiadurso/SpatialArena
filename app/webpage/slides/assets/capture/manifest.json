@@ -1,0 +1,54 @@
+{
+ "scenes": [
+  {
+   "key": "ArtHouse",
+   "name": "Art House",
+   "file": "ArtHouse.sac",
+   "frames": 1148,
+   "rate_hz": 5.0,
+   "range": "long",
+   "camera": 1,
+   "path_m": 294.4,
+   "points": 600000,
+   "voxel_m": 0.06,
+   "frame_step": 2,
+   "fov_y_deg": 78.015,
+   "aspect": 1.2414,
+   "thumbs": {
+    "rgb": "ArtHouse_rgb.jpg",
+    "lidar": "ArtHouse_lidar.jpg",
+    "stride": 6,
+    "count": 192,
+    "columns": 16,
+    "width": 192,
+    "height": 155
+   }
+  },
+  {
+   "key": "CambridgeSmallGarden2",
+   "name": "Cambridge Small Garden 2",
+   "file": "CambridgeSmallGarden2.sac",
+   "frames": 975,
+   "rate_hz": 5.0,
+   "range": "short",
+   "camera": 1,
+   "path_m": 234.5,
+   "points": 600000,
+   "voxel_m": 0.06,
+   "frame_step": 2,
+   "fov_y_deg": 78.015,
+   "aspect": 1.2414,
+   "thumbs": {
+    "rgb": "CambridgeSmallGarden2_rgb.jpg",
+    "lidar": "CambridgeSmallGarden2_lidar.jpg",
+    "stride": 6,
+    "count": 163,
+    "columns": 16,
+    "width": 192,
+    "height": 155
+   }
+  }
+ ],
+ "credit": "SpatialArena captures, CC BY-NC 4.0",
+ "source": "SLAM/spatialarena: LiDAR depth fused along the GT poses"
+}

@@ -1,0 +1,300 @@
+/* Copyright (c) 2026 Yu Chen. All rights reserved. */
+/* SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 */
+
+/* SpatialArena talk. Layout and typography follow the author's thesis-defense deck: 16:10 slides (720 x 450 pt,
+   drawn here on a 1440 x 900 canvas, i.e. 2 px per pt), a centered Arial Bold title (27.8 pt) with a Calibri Light
+   subtitle (24 pt) whose keywords carry the part colors, figures with Times New Roman labels (12 pt), body text in
+   Calibri Light (20.3 pt), a gray page number (9 pt) bottom right and references bottom left. Lato Light stands in
+   for Calibri Light (Carlito, Calibri's metric clone, is derived from Lato). */
+
+@import url("../fonts/lato.css");
+
+:root {
+    /* the title page's palette (the dashboard's): blue -> indigo -> pink, soft ink */
+    --ink: #3b4252;
+    --black: #1f2430;
+    --gold: #4361ee;      /* part #1 and first keywords (was gold) */
+    --green: #7c3aed;     /* part #2 and second keywords (was green) */
+    --purple: #f72585;    /* part #3 and third keywords (was purple) */
+    --red: #e0457b;       /* warnings, failures (was red) */
+    --orange: #4361ee;
+    --blue: #4361ee;
+    --gray: #6b7280;   /* page numbers etc.: 4.8:1 on white (was #8a93a6, 3.1:1) */
+    --grad: #4361ee;      /* flat accent: no gradients (buttons, numbers, titles), as in the reference video */
+    --light: "Calibri Light", Lato, "Helvetica Neue", Arial, sans-serif;
+    --head: Arial, "Helvetica Neue", Helvetica, sans-serif;
+    --serif: "Times New Roman", Times, "Liberation Serif", serif;
+    --mono: Menlo, "SF Mono", Consolas, monospace;
+    --ease: cubic-bezier(0.16, 1, 0.3, 1);
+    --t: 820ms;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #fff; }
+body { font-family: var(--light); font-weight: 300; color: var(--ink); -webkit-font-smoothing: antialiased; }
+b, strong { font-weight: 700; }
+
+/* ---------------------------------------------------------------- canvas: 1440 x 900, scaled to fill the window
+   The canvas takes the window's aspect ratio (--deck-w x --deck-h, set by deck.js) and is centred absolutely, so the
+   slide fills the screen at any window size; slides are still designed on 1440 x 900. */
+#warp { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.viewport { position: fixed; inset: 0; z-index: 1; }
+.stage {
+    position: absolute; left: 50%; top: 50%; width: var(--deck-w, 1440px); height: var(--deck-h, 900px);
+    margin: calc(var(--deck-h, 900px) / -2) 0 0 calc(var(--deck-w, 1440px) / -2); flex: none; transform-origin: 50% 50%;
+    perspective: 1700px; perspective-origin: 50% 45%;
+}
+.slide {
+    position: absolute; inset: 0; overflow: hidden;
+    background: radial-gradient(70% 55% at 0% 0%, rgba(67, 97, 238, 0.06), transparent 62%),
+        radial-gradient(60% 50% at 100% 100%, rgba(247, 37, 133, 0.05), transparent 62%), #fff;
+    visibility: hidden; opacity: 0; pointer-events: none;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+.slide.active { visibility: visible; opacity: 1; pointer-events: auto; }
+
+/* ---------------------------------------------------------------- transitions: fly through 3D space */
+.slide.enter-fwd, .slide.enter-back, .slide.leave-fwd, .slide.leave-back { visibility: visible; will-change: transform, opacity; }
+.slide.enter-fwd { animation: enter-fwd var(--t) var(--ease) both; }
+.slide.enter-back { animation: enter-back var(--t) var(--ease) both; }
+.slide.leave-fwd { animation: leave-fwd var(--t) var(--ease) both; pointer-events: none; }
+.slide.leave-back { animation: leave-back var(--t) var(--ease) both; pointer-events: none; }
+@keyframes enter-fwd { from { opacity: 0; transform: translateZ(-800px) rotateX(6deg) rotateY(-4deg); } to { opacity: 1; transform: none; } }
+@keyframes leave-fwd { 0% { opacity: 1; transform: none; } 65% { opacity: 0; } 100% { opacity: 0; transform: translateZ(460px) rotateY(3deg); } }
+@keyframes enter-back { 0% { opacity: 0; transform: translateZ(460px) rotateY(3deg); } 35% { opacity: 0; } 100% { opacity: 1; transform: none; } }
+@keyframes leave-back { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateZ(-800px) rotateX(-6deg) rotateY(4deg); } }
+
+.sweep {
+    position: fixed; inset: -20% -60%; z-index: 5; pointer-events: none; opacity: 0;
+    background: linear-gradient(100deg, transparent 40%, rgba(67, 97, 238, 0.10) 46%, rgba(63, 55, 201, 0.10) 50%,
+        rgba(247, 37, 133, 0.08) 54%, transparent 60%);
+}
+.sweep.run { animation: sweep var(--t) var(--ease) both; }
+.sweep.run.back { animation-name: sweep-back; }
+@keyframes sweep { 0% { opacity: 0; transform: translateX(-70%); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(70%); } }
+@keyframes sweep-back { 0% { opacity: 0; transform: translateX(70%); } 30% { opacity: 1; } 100% { opacity: 0; transform: translateX(-70%); } }
+
+/* step builds: [data-s="n"] appears at the n-th press; [data-dim-at="n"] fades back from step n */
+.slide [data-s] { opacity: 0; transform: translateY(14px); filter: blur(3px);
+    transition: opacity 0.45s ease, transform 0.6s var(--ease), filter 0.45s ease; }
+.slide [data-s].shown { opacity: 1; transform: none; filter: none; }
+.slide [data-dim-at].dimmed { opacity: 0.18 !important; filter: grayscale(0.6); transition: opacity 0.45s ease, filter 0.45s ease; }
+
+/* ---------------------------------------------------------------- slide furniture */
+.t { position: absolute; top: 36px; left: 40px; right: 40px; text-align: center;
+    font: 700 55.6px/1.12 var(--head); color: var(--black); letter-spacing: -0.2px; }
+.t.red { color: var(--blue); }
+.st { position: absolute; top: 118px; left: 40px; right: 40px; text-align: center;
+    font: 300 48px/1.22 var(--light); color: var(--ink); }
+.st b, .line b, .bul b, .ibul b { color: var(--black); }
+.st.two { top: 118px; }
+.gold { color: var(--gold); } .green { color: var(--green); } .purple { color: var(--purple); }
+.redk { color: var(--red); } .orange { color: var(--orange); } .blue { color: var(--blue); }
+.u { text-decoration: underline; text-underline-offset: 6px; text-decoration-thickness: 2px; text-decoration-color: rgba(67, 97, 238, 0.55); }
+.pn { position: absolute; right: 52px; bottom: 34px; font: 400 18px var(--light); color: var(--gray); }
+.cite { position: absolute; left: 14px; bottom: 12px; right: 140px; font: 400 15px/1.35 var(--light); color: #4b5263; }
+.cite li { list-style: none; } .cite li::before { content: "• "; }
+.cite b { font-weight: 700; }
+.body { position: absolute; left: 70px; right: 70px; }
+.cap { font: 400 24px/1.3 var(--serif); color: #1f2430; text-align: center; }
+.cap b { font-weight: 700; }
+.lbl { font: 400 24px/1.2 var(--serif); color: #000; }
+.lbl b, .lblb { font-weight: 700; }
+
+/* body bullets (20.3 pt) */
+.bul { list-style: none; font: 300 40.6px/1.38 var(--light); color: var(--ink); }
+.bul li { position: relative; padding-left: 44px; }
+.bul li::before { content: "•"; position: absolute; left: 6px; top: 0; }
+.bul.sm { font-size: 34px; }
+.bul .sub { font-size: 0.82em; padding-left: 44px; }
+.bul .sub::before { content: "–"; }
+.bul b { font-weight: 400; color: var(--black); }
+
+/* icon bullets inside the key-challenge box (24 pt) */
+.box { position: absolute; border: 4px solid transparent; border-radius: 34px;
+    background: #fff; border-color: #c3ccfa; box-shadow: 0 18px 40px -24px rgba(67, 97, 238, 0.35); }
+
+.ibul { list-style: none; font: 300 48px/1.28 var(--light); color: var(--ink); }
+.ibul li { position: relative; padding-left: 62px; margin: 22px 0; }
+.ibul li::before { content: ""; position: absolute; left: 6px; top: 0.36em; width: 30px; height: 30px; border-radius: 50% 50% 50% 8%;
+    background: var(--blue); transform: rotate(-45deg); }
+.ibul.sm { font-size: 40.6px; }
+.ibul .note { display: block; font-size: 0.7em; color: #595959; margin-top: 4px; }
+.ibul b { font-weight: 400; color: var(--black); }
+.line { position: absolute; left: 40px; right: 40px; text-align: center; font: 300 40.6px/1.35 var(--light); color: var(--ink); }
+
+/* figures */
+.fig { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.fig img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* rounded part boxes (thesis "This Thesis" slide) */
+.parts { position: absolute; left: 6px; right: 6px; top: 300px; height: 366px; display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 12px; }
+.part { border: 4px solid; border-radius: 16px; box-shadow: 0 14px 30px -22px rgba(31, 36, 48, 0.4); display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+    padding: 14px 12px 14px; background: #fff; transition: opacity 0.5s ease, filter 0.5s ease; }
+.part.p1 { border-color: var(--gold); } .part.p2 { border-color: var(--green); } .part.p3 { border-color: var(--purple); }
+.part .pic { flex: 1; width: 100%; display: grid; place-items: center; overflow: hidden; min-height: 0; }
+.part .pic img, .part .pic canvas { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+.part h4 { font: 700 31.6px/1.15 var(--head); color: var(--black); margin-top: 10px; }
+.part p { font: 300 31.6px/1.2 var(--light); color: var(--ink); }
+.parts.focus-1 .part:not(.p1), .parts.focus-2 .part:not(.p2), .parts.focus-3 .part:not(.p3) { opacity: 0.16; filter: grayscale(0.8); }
+.parts-band { position: absolute; left: 0; right: 0; top: 290px; height: 386px; background: rgba(67, 97, 238, 0.045); }
+
+/* section divider ("Results") */
+.divider { position: absolute; inset: 0; display: grid; place-items: center; font: 700 72.2px var(--light); color: var(--black); }
+
+/* paper-style tables (booktabs, Times) */
+table.paper { border-collapse: collapse; font: 400 21px/1.25 var(--serif); color: #000; }
+table.paper th, table.paper td { padding: 4px 10px; text-align: center; white-space: nowrap; }
+table.paper thead tr:first-child th { border-top: 2px solid #000; }
+table.paper thead tr:last-child th { border-bottom: 1px solid #000; }
+table.paper tbody tr:last-child td { border-bottom: 2px solid #000; }
+table.paper td.l, table.paper th.l { text-align: left; }
+table.paper .wrap { white-space: normal; text-align: left; }
+table.paper .g1 { background: #ffd966; } table.paper .g2 { background: #d9d9d9; } table.paper .g3 { background: #f4b183; }
+table.paper .best { background: #e0e7ff; font-weight: 700; }
+table.paper .rk { font-size: 0.68em; color: #555; margin-left: 3px; vertical-align: 1px; }
+table.paper tr.sep td { border-top: 1px solid #000; }
+table.paper .hl td { background: #eef1fd; }
+.tcap { font: 400 22px/1.3 var(--serif); color: #000; text-align: left; }
+.tcap b { font-weight: 700; }
+
+/* equations */
+.eq { position: absolute; left: 0; right: 0; text-align: center; font-size: 30px; color: #000; }
+.eq mjx-container { font-size: 112% !important; }
+
+/* pipeline boxes (Times labels, thesis method diagrams) */
+.pipe { position: absolute; display: flex; align-items: center; gap: 0; }
+.pbox { border: 2px solid #4361ee; border-radius: 10px; padding: 10px 14px; font: 400 24px/1.2 var(--serif); color: #000; text-align: center; background: #fff; }
+.pbox.hot { background: #fde8f1; border-color: #f72585; }
+.pgroup { border: 2.5px dashed #a5b4fc; border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.parrow { width: 46px; height: 2px; background: #4361ee; position: relative; flex: none; }
+.parrow::after { content: ""; position: absolute; right: -2px; top: -6px; border: 7px solid transparent; border-left: 10px solid #4361ee; }
+
+/* code */
+.code { position: absolute; background: #0f1420; color: #d7dce8; border-radius: 12px; padding: 22px 26px; font: 400 19px/1.45 var(--mono);
+    white-space: pre; overflow: hidden; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18); }
+.code .k { color: #8aa4ff; } .code .s { color: #9ad3a6; } .code .c { color: #7d869b; } .code .f { color: #f08fb3; }
+
+/* native visual panels */
+.panel { position: absolute; }
+canvas.fill { width: 100%; height: 100%; display: block; }
+.tabs { display: inline-flex; gap: 6px; font: 400 21px var(--serif); }
+.capture-tabs { font-size: 18px; flex-wrap: wrap; justify-content: center; }
+.tabs button { font: inherit; border: 1.5px solid rgba(67, 97, 238, 0.25); background: #fff; border-radius: 999px; padding: 4px 14px; cursor: pointer; color: #000; }
+.tabs button[aria-selected="true"] { background: var(--grad); color: #fff; border-color: transparent; }
+.readout { font: 400 22px/1.3 var(--serif); color: #000; }
+.readout b { font-weight: 700; }
+
+body.anon [data-identity] { visibility: hidden !important; }
+body.anon .anon-only { display: block !important; }
+.anon-only { display: none !important; }
+
+/* thanks */
+.thanks { position: absolute; inset: 0; display: grid; place-items: center; font: 700 72px var(--head); }
+.thanks span { color: var(--blue); padding: 0 6px 8px; }
+.bignum { font: 700 80px var(--head); color: var(--blue); padding-bottom: 6px; }
+
+/* ---------------------------------------------------------------- chrome */
+.side-nav { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); z-index: 20; display: grid; gap: 5px; opacity: 0;
+    transition: opacity 0.3s; padding: 8px 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1); }
+.side-nav:hover, body.show-chrome .side-nav { opacity: 1; }
+.side-dot { width: 8px; height: 8px; border-radius: 99px; border: 1px solid #9aa3b5; background: #fff; cursor: pointer; position: relative; }
+.side-dot.active { height: 22px; background: var(--grad); border-color: transparent; }
+.side-dot:hover::after { content: attr(data-title); position: absolute; right: 16px; top: 50%; transform: translateY(-50%); white-space: nowrap;
+    font: 400 12px var(--head); padding: 3px 8px; border-radius: 6px; background: #262626; color: #fff; }
+.controls { position: fixed; right: 12px; bottom: 10px; z-index: 20; display: flex; gap: 5px; opacity: 0; transition: opacity 0.3s; }
+.controls:hover, body.show-chrome .controls { opacity: 1; }
+.ctl { min-width: 34px; height: 30px; padding: 0 8px; border-radius: 8px; border: 1px solid #d0d0d0; background: #fff; font: 700 12px var(--head);
+    color: #262626; cursor: pointer; }
+.ctl.active { background: #262626; color: #fff; }
+.progress { position: fixed; left: 0; bottom: 0; height: 3px; z-index: 20; background: var(--grad); width: 0; transition: width 0.6s var(--ease); opacity: 0.55; }
+.laser-dot { position: fixed; left: 0; top: 0; width: 16px; height: 16px; border-radius: 50%; z-index: 100; pointer-events: none; display: none;
+    background: radial-gradient(circle, #ff2a2a 0 38%, rgba(255, 42, 42, 0.35) 40% 100%); box-shadow: 0 0 16px 5px rgba(255, 42, 42, 0.5); }
+body.laser-on .laser-dot { display: block; }
+body.laser-on, body.laser-on * { cursor: none !important; }
+
+/* overview (O): every slide as a tile */
+body.overview .viewport { display: block; overflow: auto; }
+body.overview .stage { transform: none !important; position: static; margin: 0; width: auto; height: auto; perspective: none; display: grid;
+    grid-template-columns: repeat(auto-fill, 288px); gap: 18px; padding: 24px; justify-content: center; }
+body.overview .slide { position: relative; inset: auto; width: 1440px; height: 900px; visibility: visible; opacity: 1; pointer-events: auto;
+    transform: scale(0.2); transform-origin: 0 0; margin: 0 -1152px -720px 0; cursor: pointer; animation: none !important;
+    box-shadow: 0 0 0 5px #e5e5e5; }
+body.overview .slide.active { box-shadow: 0 0 0 12px #4361ee; }
+body.overview .slide * { pointer-events: none !important; }
+body.overview .slide [data-s] { opacity: 1; transform: none; filter: none; }
+
+/* print / PDF: one 16:10 page per slide, every build shown */
+@page { size: 10in 6.25in; margin: 0; }
+@media print {
+    html, body { overflow: visible; height: auto; }
+    #warp, .sweep, .side-nav, .controls, .progress, .laser-dot { display: none !important; }
+    .viewport { position: static; display: block; }
+    .stage { transform: none !important; position: static; margin: 0; perspective: none; width: 1440px; height: auto; zoom: 0.6667; }
+    .slide { position: relative; inset: auto; width: 1440px; height: 900px; visibility: visible !important; opacity: 1 !important;
+        animation: none !important; transform: none !important; break-after: page; page-break-after: always; box-shadow: none; }
+    .slide [data-s] { opacity: 1 !important; transform: none !important; filter: none !important; }
+    .slide [data-dim-at] { opacity: 1 !important; filter: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .slide.enter-fwd, .slide.enter-back, .slide.leave-fwd, .slide.leave-back { animation-duration: 1ms; }
+    .sweep { display: none; }
+}
+
+/* ---------------------------------------------------------------- title: the dashboard's first page, live 3D LiDAR map */
+.title-slide { background: #f5f7fa; }
+.hero-scene { position: absolute; inset: 0; }
+.hero-scene canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.hero-scene canvas:active { cursor: grabbing; }
+/* the dashboard's hero shade: a veil in the page color behind the text, and soft top / bottom fades */
+.hero-veil { position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 52% 56% at 50% 50%, rgba(245, 247, 250, 0.93) 0%, rgba(245, 247, 250, 0.72) 48%, rgba(245, 247, 250, 0) 82%),
+        radial-gradient(ellipse 44% 34% at 50% 46%, rgba(245, 247, 250, 0.32) 0%, rgba(245, 247, 250, 0.25) 50%, transparent 100%),
+        linear-gradient(180deg, rgba(245, 247, 250, 0.16) 0%, transparent 18%, transparent 78%, rgba(245, 247, 250, 0.26) 100%),
+        linear-gradient(rgba(245, 247, 250, 0.2), rgba(245, 247, 250, 0.2)); }
+.hero-title { filter: drop-shadow(0 2px 14px rgba(245, 247, 250, 0.9)); }
+.hero-lead, .hero-authors, .hero-affil, .hero-eyebrow, .hero-tools { text-shadow: 0 0 12px rgba(245, 247, 250, 0.95), 0 0 4px rgba(245, 247, 250, 0.9); }
+.hero-text { position: absolute; left: 0; right: 0; top: 236px; display: flex; flex-direction: column; align-items: center; text-align: center;
+    gap: 16px; pointer-events: none; font-family: Inter, -apple-system, "Segoe UI", sans-serif; }
+.hero-text a { pointer-events: auto; }
+.hero-eyebrow { font: 800 17px/1 Inter, sans-serif; letter-spacing: 0.3em; text-transform: uppercase; color: #4361ee; }
+.hero-title { display: inline-flex; align-items: center; gap: 0.14em; font: 900 120px/1 Inter, sans-serif; letter-spacing: -0.045em;
+    color: #4361ee;
+    padding: 0 8px 14px; }
+.hero-title img { height: 0.62em; width: auto; margin-right: 0.06em; }
+.hero-lead { font: 500 24px/1.42 Inter, sans-serif; color: #3b4252; }
+.hero-lead b { text-shadow: none; filter: drop-shadow(0 0 6px rgba(245, 247, 250, 0.95)); font-weight: 800; color: #4361ee; }
+.hero-authors { display: flex; gap: 6px 30px; flex-wrap: wrap; justify-content: center; font: 700 23px Inter, sans-serif; color: #1f2430; margin-top: 4px; }
+.hero-authors sup { color: #f72585; font-size: 0.55em; }
+.hero-affil { display: inline-flex; align-items: center; gap: 10px; font: 800 21px Inter, sans-serif; color: #4361ee; }
+.hero-affil img { height: 28px; border-radius: 6px; }
+.hero-affil small { font: 500 16px Inter, sans-serif; color: #5b6475; }
+.hero-pills { display: flex; gap: 16px; margin-top: 4px; }
+.hero-pill { display: inline-flex; align-items: center; gap: 10px; padding: 10px 22px; border-radius: 999px; font: 700 18px Inter, sans-serif;
+    color: #1f2430; background: #fff; border: 1px solid rgba(67, 97, 238, 0.16); box-shadow: 0 8px 20px -10px rgba(31, 36, 48, 0.35); text-decoration: none; }
+.hero-pill.primary { color: #fff; border-color: transparent; background: #4361ee; }
+.hero-loader { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px;
+    font: 500 18px Inter, sans-serif; color: #5b6475; transition: opacity 0.6s; z-index: 3; }
+.hero-loader.is-done { opacity: 0; pointer-events: none; }
+.hero-loader .home-hero-loader-bar { width: 220px; height: 4px; border-radius: 2px; background: rgba(67, 97, 238, 0.15); overflow: hidden; }
+.hero-loader .home-hero-loader-bar i { display: block; height: 100%; width: 0; background: #4361ee; transition: width 0.3s; }
+.hero-tools { position: absolute; left: 30px; bottom: 24px; z-index: 3; font: 500 16px Inter, sans-serif; color: #3b4252; }
+.hero-caption { font-weight: 700; margin-bottom: 4px; }
+.hero-hint { color: #5b6475; margin-bottom: 10px; }
+.hero-buttons { display: flex; gap: 8px; }
+.hero-buttons button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(67, 97, 238, 0.2); background: rgba(255, 255, 255, 0.9);
+    font: 700 18px Inter, sans-serif; color: #1f2430; cursor: pointer; }
+body.anon .hero-pills, body.anon .hero-authors { display: none !important; }
+
+/* ---------------------------------------------------------------- speaker notes, captions, embedded views
+   Each slide's <aside class="notes"> holds the spoken script, one <p data-at="n"> per build step. It is never shown on
+   the slide: the presenter window (P) lists it, and C shows the current step's paragraph as a caption bar. */
+.slide > aside.notes { display: none !important; }
+.caption-bar { position: fixed; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 30; width: max-content;
+    max-width: min(1180px, 86vw); max-height: 30vh; overflow: hidden; padding: 12px 24px; border-radius: 14px;
+    background: rgba(17, 20, 34, 0.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff;
+    font: 400 clamp(16px, 1.55vw, 28px)/1.42 var(--light); text-align: center; pointer-events: none;
+    box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.45); transition: opacity 0.3s; }
+.caption-bar[hidden], body.overview .caption-bar, body.embedded .caption-bar { display: none; }
+body.embedded .side-nav, body.embedded .controls, body.embedded .progress { display: none !important; }
+@media print { .caption-bar { display: none !important; } }

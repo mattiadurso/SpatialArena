@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Yu Chen. All rights reserved. -->
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- SpatialArena talk: presenter view. Opened from the slides with P; follows and drives the slides window (index.html)
+     over a BroadcastChannel. Without a slides window it runs on its own for rehearsal. Serve the folder over HTTP. -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Presenter · SpatialArena</title>
+<link rel="icon" type="image/svg+xml" href="assets/logos/spatialarena.svg">
+<link rel="stylesheet" href="fonts/lato.css">
+<link rel="stylesheet" href="css/presenter.css">
+</head>
+<body>
+<header class="bar">
+  <div class="where"><b id="slideNo">–</b><span id="slideTitle"></span><span class="steps" id="stepDots"></span></div>
+  <div class="link" id="link"><span class="dot"></span><span id="linkText">Rehearsal: no slides window</span>
+    <button type="button" id="openAudience">Open slides window</button></div>
+  <div class="clock">
+    <button type="button" class="timer" id="timer" title="Pause / resume (T)">00:00</button>
+    <button type="button" id="timerReset" title="Reset the timer (R)">↺</button>
+    <span id="clock"></span>
+  </div>
+</header>
+<main>
+  <section class="now">
+    <div class="screen" id="nowScreen"><iframe id="nowFrame" title="Current slide" tabindex="-1"></iframe>
+      <div class="badge" id="blankBadge" hidden>Screen blanked (B)</div></div>
+    <nav class="nav">
+      <button type="button" data-cmd="first" title="First slide (Home)">⏮</button>
+      <button type="button" data-cmd="prev" title="Previous (←)">◀</button>
+      <button type="button" data-cmd="next" class="primary" title="Next (→ / Space)">Next ▶</button>
+      <button type="button" data-cmd="last" title="Last slide (End)">⏭</button>
+      <span class="gap"></span>
+      <button type="button" data-cmd="captions" id="captionsBtn" title="Captions on the slides window (C)">CC</button>
+      <button type="button" data-cmd="blank" id="blankBtn" title="Blank the slides window (B)">Blank</button>
+      <span class="jump" id="jump" hidden></span>
+    </nav>
+  </section>
+  <aside class="side">
+    <div class="next-label" id="nextLabel">Next</div>
+    <div class="screen small" id="nextScreen"><iframe id="nextFrame" title="Next slide" tabindex="-1"></iframe>
+      <div class="badge end" id="endBadge" hidden>End of the talk</div></div>
+    <div class="notes-head"><span>Notes</span>
+      <span><button type="button" id="fontDown" title="Smaller notes (−)">A−</button><button type="button" id="fontUp" title="Larger notes (+)">A+</button></span></div>
+    <div class="notes" id="notes"></div>
+    <p class="keys">→ / Space next · ← back · type a number + Enter to jump · C captions · B blank · T / R timer · + / − text size</p>
+  </aside>
+</main>
+<script src="js/presenter.js"></script>
+</body>
+</html>
