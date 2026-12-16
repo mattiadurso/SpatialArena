@@ -49,12 +49,19 @@ never appear on the slide or in the PDF; edit them next to the slide they descri
 
 **P** (or the P button) opens `presenter.html` in its own window: the current slide at the current build step, the next
 slide fully built (with the number of builds still left on this one), the notes with the current step's paragraph
-highlighted, the slide and build counter, an elapsed timer and the clock. Put the slides window on the projector and
-the presenter window on your screen. The two windows stay in sync both ways over a `BroadcastChannel`; in the
+highlighted, the slide and build counter, an elapsed timer and the clock. The two windows stay in sync both ways over a `BroadcastChannel`; in the
 presenter window → / Space / ← / Home / End navigate, a number + Enter jumps to a slide, C and B toggle captions and
 the blank screen on the projector, T pauses and R resets the timer, + / − resize the notes. Opened on its own (no slides
 window), the presenter view navigates by itself for rehearsal and offers "Open slides window". Like the rest of the
 deck it needs the folder served over HTTP.
+
+**Two screens.** Set the displays to *extend*, not mirror (macOS: System Settings → Displays), or the presenter view
+shows on the projector too. In Chrome or Edge, P then does the placement: the first time the browser asks to "manage
+windows on all your displays" (allow it); the slides go full screen on the other screen and the presenter window
+fills this one (if the permission prompt took too long, press P again). In Safari or Firefox, drag the slides window
+onto the projector and press F there. "Open slides window" in the presenter view also opens it on the other screen;
+one click there makes it full screen. Captions are off whenever presenter mode starts and are never remembered
+between loads (C or `?captions=1` turns them on for the audience on purpose).
 
 Slides move by flying through depth (the old slide passes the camera, the next arrives from behind, a faint star field
 warps and a light sweep crosses); a key pressed mid-flight finishes the move at once.

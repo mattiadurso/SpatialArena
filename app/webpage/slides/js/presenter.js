@@ -16,7 +16,7 @@
     const params = new URLSearchParams(location.search);
     params.set("embed", "1");
     const embedSrc = n => `index.html?${params}#${n}`;
-    const audienceSearch = (() => { const p = new URLSearchParams(location.search); p.delete("embed"); const s = String(p); return s ? `?${s}` : ""; })();
+    const audienceSearch = (() => { const p = new URLSearchParams(location.search); p.delete("embed"); p.delete("captions"); const s = String(p); return s ? `?${s}` : ""; })();
     const channel = "BroadcastChannel" in window
         ? new BroadcastChannel("spatialarena-deck:" + location.pathname.replace(/[^/]*$/, "")) : null;
 
@@ -94,8 +94,19 @@
     }
 
     document.querySelectorAll("[data-cmd]").forEach(b => b.addEventListener("click", () => command(b.dataset.cmd)));
-    $("openAudience").addEventListener("click", () => {
-        window.open(`index.html${audienceSearch}#${state.slide + 1}`, "spatialarena-audience");
+    // "Open slides window": on the other screen when the browser can tell (window-management permission); the slides
+    // window then asks for one click to go full screen there.
+    $("openAudience").addEventListener("click", async () => {
+        let features = "";
+        if ("getScreenDetails" in window) {
+            try {
+                const details = await window.getScreenDetails(), here = details.currentScreen;
+                const others = details.screens.filter(sc => sc !== here);
+                const target = others.find(sc => !sc.isInternal) || others[0];
+                if (target) features = `popup,left=${target.availLeft},top=${target.availTop},width=${target.availWidth},height=${target.availHeight}`;
+            } catch (err) { /* permission refused: a normal window */ }
+        }
+        window.open(`index.html${audienceSearch}#${state.slide + 1}`, "spatialarena-audience", features);
     });
 
     // ---------------------------------------------------------------- timer and clock

@@ -297,4 +297,8 @@ body.anon .hero-pills, body.anon .hero-authors { display: none !important; }
     box-shadow: 0 10px 30px -12px rgba(0, 0, 0, 0.45); transition: opacity 0.3s; }
 .caption-bar[hidden], body.overview .caption-bar, body.embedded .caption-bar { display: none; }
 body.embedded .side-nav, body.embedded .controls, body.embedded .progress { display: none !important; }
-@media print { .caption-bar { display: none !important; } }
+.deck-toast { position: fixed; left: 50%; top: 22px; transform: translateX(-50%); z-index: 95; padding: 10px 20px; border-radius: 12px;
+    background: rgba(17, 20, 34, 0.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); color: #fff;
+    font: 400 17px/1.35 var(--light); pointer-events: none; }
+.deck-toast[hidden] { display: none; }
+@media print { .caption-bar, .deck-toast { display: none !important; } }

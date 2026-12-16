@@ -297,7 +297,9 @@
     const captionBar = document.createElement("div");
     captionBar.className = "caption-bar"; captionBar.hidden = true; captionBar.setAttribute("aria-live", "polite");
     document.body.appendChild(captionBar);
-    let captionsOn = !embed && (params.get("captions") === "1" || localStorage.getItem("spatialarena-captions") === "1");
+    // Off unless asked for on this load (C or ?captions=1): never remembered, so the notes cannot leak onto the
+    // projector from an earlier session.
+    let captionsOn = !embed && params.get("captions") === "1";
     function renderCaption() {
         if (!captionsOn || current < 0) { captionBar.hidden = true; return; }
         const notes = notesOf(current), at = activeAt(notes, step);
@@ -306,7 +308,6 @@
     }
     function setCaptions(on) {
         captionsOn = on;
-        try { localStorage.setItem("spatialarena-captions", on ? "1" : "0"); } catch (err) { /* private mode */ }
         $("captionsToggle").classList.toggle("active", on);
         changed();
     }
@@ -335,8 +336,52 @@
         };
         addEventListener("pagehide", () => channel.postMessage({ type: "bye" }));
     }
-    function openPresenter() {
-        window.open(`presenter.html${location.search}#${current + 1}`, "spatialarena-presenter", "popup,width=1400,height=860");
+    // P: with two or more screens (and the browser's window-management permission, Chrome / Edge), the slides go full
+    // screen on the other screen (the projector) and the presenter window opens on this one; otherwise the presenter
+    // window opens here and the slides window is moved by hand. Either way the captions go off: the notes are
+    // the presenter's.
+    const toastBox = document.createElement("div");
+    toastBox.className = "deck-toast"; toastBox.hidden = true;
+    document.body.appendChild(toastBox);
+    let toastTimer = 0;
+    function toast(text, ms = 6000) {
+        toastBox.textContent = text; toastBox.hidden = false;
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastBox.hidden = true; }, ms);
+    }
+    async function openPresenter() {
+        const query = new URLSearchParams(location.search); query.delete("captions");
+        const url = `presenter.html${query.size ? `?${query}` : ""}#${current + 1}`;
+        let features = "popup,width=1400,height=860", projector = null, screens = 1;
+        if ("getScreenDetails" in window) {
+            try {
+                const details = await window.getScreenDetails();   // asks for the permission the first time
+                const here = details.currentScreen;
+                screens = details.screens.length;
+                const others = details.screens.filter(sc => sc !== here);
+                projector = others.find(sc => !sc.isInternal) || others[0] || null;
+                if (projector) features = `popup,left=${here.availLeft},top=${here.availTop},width=${here.availWidth},height=${here.availHeight}`;
+            } catch (err) { /* permission refused: one-window fallback */ }
+        }
+        let moved = false;
+        if (projector) {
+            try { await document.documentElement.requestFullscreen({ screen: projector }); moved = true; }
+            catch (err) { /* the key press expired while the permission prompt was open */ }
+        }
+        const win = window.open(url, "spatialarena-presenter", features);
+        setCaptions(false);
+        if (!win) toast("The presenter window was blocked. Press P again, or allow pop-ups for this page.");
+        else if (projector && !moved) toast("Press P again to send the slides to the other screen.");
+        else if (!projector && screens < 2 && !("getScreenDetails" in window)) {
+            toast("Second screen: drag this window onto the projector and press F. (Chrome / Edge do this automatically.)", 9000);
+        }
+    }
+    // Opened from the presenter's "Open slides window": one click or F makes it full screen where it was placed.
+    if (!embed && window.name === "spatialarena-audience" && !document.fullscreenElement) {
+        toast("Click anywhere (or press F) for full screen.", 10000);
+        addEventListener("click", () => {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+            toastBox.hidden = true;
+        }, { once: true });
     }
     $("captionsToggle").classList.toggle("active", captionsOn);
 
