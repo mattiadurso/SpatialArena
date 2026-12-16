@@ -1,6 +1,7 @@
 # Publish the results webpage (app/webpage) on GitHub Pages.
 # Only the files the page loads are published: index.html, css/, js/, assets/, artifacts/ and data/results*.json
-# (not the Python tools, docs, local server or the data folder's TSVs). The page is static, so nothing is built.
+# (not the Python tools, docs, local server or the data folder's TSVs), plus the self-contained talk deck under
+# slides/ (index.html, presenter.html and their assets, without its README). The page is static, so nothing is built.
 # One-time setup: Settings -> Pages -> Source: "GitHub Actions".
 name: Deploy webpage
 
@@ -35,6 +36,8 @@ jobs:
           mkdir -p _site/data
           cp -r "$src/index.html" "$src/css" "$src/js" "$src/assets" "$src/artifacts" _site/
           cp "$src"/data/results.json "$src"/data/results_live.json _site/data/
+          cp -r "$src/slides" _site/slides
+          rm -f _site/slides/README.md
           echo "staged $(find _site -type f | wc -l) files, $(du -sh _site | cut -f1)"
 
       - uses: actions/configure-pages@v6
