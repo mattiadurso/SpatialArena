@@ -28,6 +28,7 @@ button.active { background: var(--ink); color: var(--bg); }
 .clock { display: flex; align-items: center; gap: 10px; font-variant-numeric: tabular-nums; }
 .clock .timer { font: 700 24px Arial, sans-serif; padding: 2px 12px; min-width: 104px; }
 .clock .timer.paused { color: #d29922; }
+.clock .timer.over { color: #f72585; }
 #clock { color: var(--dim); font-size: 18px; min-width: 52px; text-align: right; }
 
 main { height: calc(100% - 56px); display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(340px, 1fr); gap: 18px; padding: 18px; }

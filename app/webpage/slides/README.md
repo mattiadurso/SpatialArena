@@ -41,6 +41,15 @@ The controls (bottom right) and side dots (right edge) appear when the mouse mov
 `?anon=1` hides the authors and lab for double-blind showings. The PDF button prints one 16:10 page per slide with every
 build shown (Chrome: Save as PDF, margins none, background graphics on).
 
+## The 2.5-minute version
+
+`short.html` is the same talk in 7 slides for a 2.5-minute slot: title, why published numbers cannot be compared,
+SpatialArena's three parts, the Spatial Arena dataset, the leaderboard, the three findings and the takeaways. Its
+script is about 320 words (2:15 at a normal pace, 2:30 with the clicks); captions (C) and the presenter view (P) work
+as below, and the presenter's timer shows the 2:30 target (`<meta name="talk-duration">`) and turns pink when over. It
+shares this folder's css, js, figures and fonts, so it needs no copy of its own. Each deck file has its own sync
+channel: the full talk and the short one can be open at once without driving each other.
+
 ## Speaker notes and presenter view
 
 Every slide ends with an `<aside class="notes">`, the spoken script (about 20–25 min for the whole talk). Each

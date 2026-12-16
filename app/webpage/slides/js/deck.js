@@ -311,9 +311,11 @@
         $("captionsToggle").classList.toggle("active", on);
         changed();
     }
-    // The audience window owns the state; the presenter window (same folder) sends commands and mirrors it.
+    // The audience window owns the state; the presenter window (same folder) sends commands and mirrors it. One
+    // channel per deck file, so several decks in this folder (index.html, short.html) do not drive each other.
+    const deckFile = location.pathname.split("/").pop() || "index.html";
     const channel = !embed && "BroadcastChannel" in window
-        ? new BroadcastChannel("spatialarena-deck:" + location.pathname.replace(/[^/]*$/, "")) : null;
+        ? new BroadcastChannel("spatialarena-deck:" + location.pathname.replace(/[^/]*$/, "") + deckFile) : null;
     const state = () => ({ slide: current, step, total: slides.length, maxStep: maxStep[current] || 0,
         blank: Boolean(blank), captions: captionsOn });
     function changed() {
@@ -350,6 +352,7 @@
     }
     async function openPresenter() {
         const query = new URLSearchParams(location.search); query.delete("captions");
+        if (deckFile !== "index.html") query.set("deck", deckFile);
         const url = `presenter.html${query.size ? `?${query}` : ""}#${current + 1}`;
         let features = "popup,width=1400,height=860", projector = null, screens = 1;
         if ("getScreenDetails" in window) {

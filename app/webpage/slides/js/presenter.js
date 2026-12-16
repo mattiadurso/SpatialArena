@@ -14,11 +14,13 @@
 
     const $ = id => document.getElementById(id);
     const params = new URLSearchParams(location.search);
-    params.set("embed", "1");
-    const embedSrc = n => `index.html?${params}#${n}`;
-    const audienceSearch = (() => { const p = new URLSearchParams(location.search); p.delete("embed"); p.delete("captions"); const s = String(p); return s ? `?${s}` : ""; })();
+    // ?deck=short.html presents another deck of this folder (default index.html)
+    const deckFile = /^[\w.-]+\.html$/.test(params.get("deck") || "") ? params.get("deck") : "index.html";
+    params.delete("deck"); params.set("embed", "1");
+    const embedSrc = n => `${deckFile}?${params}#${n}`;
+    const audienceSearch = (() => { const p = new URLSearchParams(location.search); p.delete("embed"); p.delete("captions"); p.delete("deck"); const s = String(p); return s ? `?${s}` : ""; })();
     const channel = "BroadcastChannel" in window
-        ? new BroadcastChannel("spatialarena-deck:" + location.pathname.replace(/[^/]*$/, "")) : null;
+        ? new BroadcastChannel("spatialarena-deck:" + location.pathname.replace(/[^/]*$/, "") + deckFile) : null;
 
     let now = null, nxt = null;                     // window.deck of the two embedded copies
     let state = { slide: Math.max(0, (parseInt(location.hash.slice(1), 10) || 1) - 1), step: 0, blank: false, captions: false };
@@ -106,19 +108,23 @@
                 if (target) features = `popup,left=${target.availLeft},top=${target.availTop},width=${target.availWidth},height=${target.availHeight}`;
             } catch (err) { /* permission refused: a normal window */ }
         }
-        window.open(`index.html${audienceSearch}#${state.slide + 1}`, "spatialarena-audience", features);
+        window.open(`${deckFile}${audienceSearch}#${state.slide + 1}`, "spatialarena-audience", features);
     });
 
     // ---------------------------------------------------------------- timer and clock
-    let started = performance.now(), pausedAt = 0;
+    // a deck may set its target length: <meta name="talk-duration" content="150"> (seconds); the timer shows it and
+    // turns pink once the talk runs over
+    let started = performance.now(), pausedAt = 0, target = 0;
     const fmt = ms => {
         const t = Math.floor(ms / 1000), h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, s = t % 60;
         const p = v => String(v).padStart(2, "0");
         return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`;
     };
     function tick() {
-        $("timer").textContent = fmt((pausedAt || performance.now()) - started);
+        const elapsed = (pausedAt || performance.now()) - started;
+        $("timer").textContent = fmt(elapsed) + (target ? ` / ${fmt(target * 1000)}` : "");
         $("timer").classList.toggle("paused", Boolean(pausedAt));
+        $("timer").classList.toggle("over", Boolean(target) && elapsed > target * 1000);
         $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }
     function togglePause() {
@@ -164,6 +170,9 @@
     // ---------------------------------------------------------------- start
     Promise.all([load($("nowFrame"), state.slide + 1), load($("nextFrame"), state.slide + 2)]).then(([a, b]) => {
         now = a; nxt = b;
+        target = Number($("nowFrame").contentDocument.querySelector('meta[name="talk-duration"]')?.content) || 0;
+        document.title = `Presenter · ${$("nowFrame").contentDocument.title}`;
+        tick();
         render();
         channel?.postMessage({ type: "hello" });   // the slides window answers with its state
     });

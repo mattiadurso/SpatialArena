@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<!-- Copyright (c) 2026 Yu Chen. All rights reserved. -->
+<!-- SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 -->
+<!-- SpatialArena: the 2.5-minute talk (7 slides, about 340 spoken words in the notes). It shares the full talk's
+     folder: css, js, figures, fonts and the live 3D title scene. C: captions, P: presenter view (2:30 target). -->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SpatialArena in 2½ Minutes</title>
+<meta name="talk-duration" content="150">
+<link rel="icon" type="image/svg+xml" href="assets/logos/spatialarena.svg">
+<link rel="stylesheet" href="fonts/inter.css">
+<link rel="stylesheet" href="css/deck.css">
+<script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/controls/OrbitControls.js": "./vendor/three/OrbitControls.js" } }</script>
+</head>
+<body>
+<canvas id="warp" aria-hidden="true"></canvas>
+<div class="sweep" id="sweep" aria-hidden="true"></div>
+<div class="viewport"><div class="stage" id="stage">
+
+<section class="slide title-slide" data-title="Title">
+  <div class="hero-scene" id="home-hero-scene">
+    <canvas aria-label="3D LiDAR map of a Spatial Arena scene. Drag to orbit, right-drag to pan, Ctrl or Cmd and scroll to zoom."></canvas>
+    <div class="hero-loader" id="home-hero-loader"><span class="home-hero-loader-text">Loading the scene…</span><span class="home-hero-loader-bar"><i></i></span></div>
+    <div class="hero-tools">
+      <p class="hero-caption" id="home-hero-caption"></p>
+      <p class="hero-hint">Drag to orbit · right-drag to pan · Ctrl/⌘ + scroll to zoom</p>
+      <div class="hero-buttons">
+        <button type="button" id="home-hero-zoom-in" aria-label="Zoom in">+</button>
+        <button type="button" id="home-hero-zoom-out" aria-label="Zoom out">−</button>
+        <button type="button" id="home-hero-reset" aria-label="Reset the view">&#8634;</button>
+      </div>
+    </div>
+  </div>
+  <div class="hero-veil" aria-hidden="true"></div>
+  <div class="hero-text">
+    <p class="hero-eyebrow">A benchmark for geometric foundation models</p>
+    <h1 class="hero-title"><img src="assets/logos/spatialarena.svg" alt="">SpatialArena</h1>
+    <p class="hero-lead">Monocular depth, feed-forward 3D/4D, SLAM and vision–language models,<br>
+      scored on <b>the same data</b>, with <b>the same metrics</b>, under <b>the same rules</b>.</p>
+    <div class="hero-authors" data-identity>
+      <span>Yu Chen<sup>†</sup></span><span>Haosen Yang</span><span>Su Ee Tan</span><span>Zhensong Zhang</span><span>Jifei Song</span><span>Jiankang Deng<sup>✉</sup></span>
+    </div>
+    <p class="hero-affil" data-identity><img src="assets/logos/mvp_lab.png" alt="">MVP Lab <small><sup>†</sup> project leader · <sup>✉</sup> corresponding author</small></p>
+    <div class="hero-pills" data-identity>
+      <a class="hero-pill primary" href="https://github.com/mvp-ai-lab/SpatialArena"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.127-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.797 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.471-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.111-.275-.496-1.402.11-2.915 0 0 .921-.288 3.024 1.128a10.193 10.193 0 0 1 2.75-.371c.936 0 1.871.123 2.75.371 2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.221 2.64.111 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.571 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522C19.851 20.979 23 16.854 23 12c0-6.077-4.922-11-11-11Z"/></svg>mvp-ai-lab/SpatialArena</a>
+      <a class="hero-pill" href="https://huggingface.co/datasets/mvp-lab/SpatialArena-Dataset">🤗 mvp-lab/SpatialArena-Dataset</a>
+    </div>
+    <p class="hero-affil anon-only" style="color:#262626">Anonymous submission</p>
+  </div>
+
+  <aside class="notes">
+    <p>SpatialArena is a benchmark for geometric foundation models. Monocular depth, feed-forward 3D and 4D, SLAM and vision–language models are scored on the same data, with the same metrics, under the same rules.</p>
+  </aside>
+</section>
+
+<section class="slide" data-title="Alignment matters">
+  <h1 class="t">Alignment Can Outweigh the Gap Between Models</h1>
+  <p class="st">Same Predictions, Different Protocols</p>
+  <div class="panel" style="left:90px;right:90px;top:220px;height:440px">
+    <svg viewBox="0 0 1260 440" width="1260" height="440" font-family="Times New Roman">
+      <line x1="70" y1="370" x2="1240" y2="370" stroke="#1f2430" stroke-width="1.5"/>
+      <line x1="70" y1="370" x2="70" y2="20" stroke="#1f2430" stroke-width="1.5"/>
+      <text x="30" y="200" font-size="22" transform="rotate(-90 30 200)" text-anchor="middle">error relative to the robust protocol</text>
+      <line x1="70" y1="270" x2="1240" y2="270" stroke="#bfbfbf" stroke-dasharray="6 6"/><text x="62" y="276" font-size="20" text-anchor="end">1×</text>
+      <line x1="70" y1="170" x2="1240" y2="170" stroke="#e0e0e0" stroke-dasharray="4 8"/><text x="62" y="176" font-size="20" text-anchor="end">2×</text>
+      <line x1="70" y1="70" x2="1240" y2="70" stroke="#e0e0e0" stroke-dasharray="4 8"/><text x="62" y="76" font-size="20" text-anchor="end">3×</text>
+      <g data-s="1">
+        <rect x="140" y="270" width="110" height="100" fill="#4361ee"/><rect x="270" y="213" width="110" height="157" fill="#f72585"/>
+        <text x="324" y="200" text-anchor="middle" font-size="26" font-weight="bold" fill="#f72585">+55–59 %</text>
+        <text x="195" y="400" text-anchor="middle" font-size="21">robust fit</text><text x="325" y="400" text-anchor="middle" font-size="21">least squares</text>
+        <text x="260" y="432" text-anchor="middle" font-size="22" font-weight="bold">(a) AbsRel of VGGT-Ω, DA3-G</text></g>
+      <g data-s="2">
+        <rect x="540" y="270" width="110" height="100" fill="#4361ee"/><rect x="670" y="80" width="110" height="290" fill="#f72585"/>
+        <text x="725" y="66" text-anchor="middle" font-size="26" font-weight="bold" fill="#f72585">≈ 3×</text>
+        <text x="595" y="400" text-anchor="middle" font-size="21">native space</text><text x="725" y="400" text-anchor="middle" font-size="21">depth space</text>
+        <text x="660" y="432" text-anchor="middle" font-size="22" font-weight="bold">(b) AbsRel of Lotus-D (disparity)</text></g>
+      <g data-s="3">
+        <rect x="940" y="270" width="110" height="100" fill="#4361ee"/><rect x="1070" y="332" width="110" height="38" fill="#f72585"/>
+        <text x="1125" y="318" text-anchor="middle" font-size="26" font-weight="bold" fill="#f72585">÷ 2.6</text>
+        <text x="995" y="400" text-anchor="middle" font-size="21">true ATE</text><text x="1125" y="400" text-anchor="middle" font-size="21">Umeyama ATE</text>
+        <text x="1060" y="432" text-anchor="middle" font-size="22" font-weight="bold">(c) ATE of failing trajectories</text></g>
+    </svg>
+  </div>
+  <ul class="bul sm body" style="top:700px" data-s="4"><li>A reported gap between two models may come from the <b>evaluation</b>, not from the models</li></ul>
+  <ul class="cite"><li>Numbers from the paper, Sec. 3.3 and Sec. D: identical predictions, scored under each protocol.</li></ul>
+
+  <aside class="notes">
+    <p>Today, published numbers in 3D vision cannot be compared: every paper samples frames, resolutions and splits differently, and the alignment step can matter more than the model.</p>
+    <p data-at="1">A least-squares depth fit raises AbsRel by up to 59 percent,</p>
+    <p data-at="2">fitting in the wrong space nearly triples the error,</p>
+    <p data-at="3">and the standard trajectory alignment hides up to 2.6 times the error of failing methods.</p>
+    <p data-at="4">So a reported gap may come from the evaluation, not from the models.</p>
+  </aside>
+</section>
+
+<section class="slide" data-title="SpatialArena">
+  <h1 class="t">SpatialArena</h1>
+  <p class="st two">One open arena: <span class="u">the same metrics</span>, <span class="u">the same rules</span>, through<br><span class="gold">Broad Data</span>, <span class="green">Robust Alignment</span>, and <span class="purple">Fair Evaluation</span></p>
+  <div class="parts">
+    <div class="part p1"><div class="pic"><img src="figs/fig3_spatialarena.jpg" alt=""></div><h4>Tasks &amp; Data</h4><p>5 tasks · 24 datasets</p></div>
+    <div class="part p2"><div class="pic"><canvas class="traj-thumb" width="560" height="320"></canvas></div><h4>Robust Alignment</h4><p>depth &amp; trajectories</p></div>
+    <div class="part p3"><div class="pic"><img src="figs/fig4_mono_curve.jpg" alt=""></div><h4>52 Models</h4><p>five families</p></div>
+  </div>
+  <p class="line" style="top:712px;font-size:36px">and <span class="u">excludes the datasets models were trained on</span> from the ranking</p>
+
+  <aside class="notes">
+    <p>SpatialArena fixes this with one open arena: five tasks over 24 datasets, a deterministic, outlier-robust alignment for depth and trajectories, and 52 models in five families under one protocol. Datasets a model was trained on are excluded from the ranking.</p>
+  </aside>
+</section>
+
+<section class="slide" data-title="Spatial Arena dataset">
+  <h1 class="t">Spatial Arena Dataset</h1>
+  <p class="st">Handheld <span class="gold">LiDAR</span> and <span class="gold">Three-Camera</span> Rig</p>
+  <div class="fig" style="left:70px;width:880px;top:200px;height:458px"><img src="figs/fig3_spatialarena.jpg" alt="Figure 3 of the paper"></div>
+  <ul class="bul sm body" style="left:980px;right:30px;top:214px">
+    <li><b>30 scenes</b>: 13 indoor, 17 outdoor</li>
+    <li>walks from <b>18 m</b> to over <b>1 km</b></li>
+    <li>LiDAR depth from below 1 m to over <b>100 m</b></li>
+    <li><b>32,655</b> unique images</li>
+    <li>feeds <b>all five tasks</b></li>
+  </ul>
+  <p class="cap" style="position:absolute;left:70px;width:880px;top:672px;font-size:21px">Museum halls, station concourses, a library, an office floor, a stairwell; streets, alleys, gardens, markets, plazas and monuments. The front camera faces the walking direction, the two side cameras look up and sideways.</p>
+
+  <aside class="notes">
+    <p>We also recorded our own data with a handheld LiDAR and three cameras: 30 indoor and outdoor scenes, walks of up to a kilometer, depth beyond a hundred meters, and 32,655 images, with dense, hand-checked ground truth for all five tasks.</p>
+  </aside>
+</section>
+
+<section class="slide" data-title="Leaderboard">
+  <h1 class="t">Leaderboard</h1>
+  <p class="st">One Score over <span class="purple">Five Tasks</span></p>
+  <div class="panel" style="left:150px;right:150px;top:196px">
+    <table class="paper board" style="width:100%;font-size:23px">
+      <thead><tr><th>#</th><th class="l">Method</th><th>Score</th><th>AR</th><th>Mono</th><th>Video</th><th>MVR</th><th>SfM</th><th>SLAM</th></tr></thead>
+      <tbody id="boardBody"></tbody>
+    </table>
+    <p class="tcap" style="margin-top:10px"><b>Table 3</b> (top 12 of 52). Each (task, dataset, metric) cell is min–max normalized to [0, 100]; Score is the mean of the five task scores, a missing task counting 0. AR: average task rank. <span style="background:#ffd966">Gold</span>, <span style="background:#d9d9d9">silver</span>, <span style="background:#f4b183">bronze</span>: top three of each column; small numbers: rank.</p>
+  </div>
+
+  <aside class="notes">
+    <p>On the leaderboard, VGGT-Ω leads overall with 87.6, followed by π³-X and Déjà View.</p>
+    <p data-at="1">But no single model leads on every dataset:</p>
+    <p data-at="2">MoGe-3 leads monocular depth, DA3-G leads multi-view reconstruction, and Pi-Long leads the largest SLAM range.</p>
+  </aside>
+</section>
+
+<section class="slide" data-title="Highlight">
+  <h1 class="t red">Highlight ✨</h1>
+  <p class="st two">Single-image depth is <span class="green">close to saturation</span>; progress now comes from<br><span class="gold">consistency across frames and views</span></p>
+  <div class="parts" style="top:276px;height:440px;grid-template-columns:1fr 1fr 1fr">
+    <div class="part p3" data-s="1"><div class="pic"><span class="bignum">5.5→4.9%</span></div><h4>MonoDepth AbsRel</h4><p>best model, two years</p></div>
+    <div class="part p1" data-s="2"><div class="pic"><span class="bignum">45→5.6%</span></div><h4>VideoDepth AbsRel</h4><p>feed-forward 3D/4D</p></div>
+    <div class="part p2" data-s="3"><div class="pic"><span class="bignum">×2.8</span></div><h4>VLMs in one year</h4><p>yet still far behind</p></div>
+  </div>
+
+  <aside class="notes">
+    <p>Three findings stand out.</p>
+    <p data-at="1">First, single-image depth is close to saturation: the best AbsRel improved only from 5.5 to 4.9 percent in two years.</p>
+    <p data-at="2">Second, progress now comes from consistency across frames: feed-forward 3D and 4D models cut video depth error from 45 to 5.6 percent, overtaking the video specialists.</p>
+    <p data-at="3">Third, vision–language models improved 2.8 times in one year, but they are still far behind.</p>
+  </aside>
+</section>
+
+<section class="slide" data-title="Takeaways">
+  <h1 class="t">Where Do Geometric Foundation Models Stand?</h1>
+  <p class="st">An <span class="gold">Open Arena</span> to Find Out</p>
+  <ul class="bul body" style="top:262px">
+    <li>Single-image depth is <b class="em">close to saturation</b>; progress comes from <b class="em">consistency across frames and views</b></li>
+    <li>No model leads everywhere; <b class="em">large scenes</b> and <b class="em">long recordings</b> remain open</li>
+    <li>Toolbox, data and leaderboard are open: <b class="em">one command</b> evaluates your model</li>
+  </ul>
+  <div class="hero-pills" data-identity style="position:absolute;left:0;right:0;top:640px;justify-content:center">
+    <a class="hero-pill primary" href="https://github.com/mvp-ai-lab/SpatialArena"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 1C5.923 1 1 5.923 1 12c0 4.867 3.149 8.979 7.521 10.436.55.096.756-.233.756-.522 0-.262-.013-1.128-.013-2.049-2.764.509-3.479-.674-3.699-1.292-.124-.317-.66-1.293-1.127-1.554-.385-.207-.936-.715-.014-.729.866-.014 1.485.797 1.691 1.128.99 1.663 2.571 1.196 3.204.907.096-.715.385-1.196.701-1.471-2.448-.275-5.005-1.224-5.005-5.432 0-1.196.426-2.186 1.128-2.956-.111-.275-.496-1.402.11-2.915 0 0 .921-.288 3.024 1.128a10.193 10.193 0 0 1 2.75-.371c.936 0 1.871.123 2.75.371 2.104-1.43 3.025-1.128 3.025-1.128.605 1.513.221 2.64.111 2.915.701.77 1.127 1.747 1.127 2.956 0 4.222-2.571 5.157-5.019 5.432.399.344.743 1.004.743 2.035 0 1.471-.014 2.654-.014 3.025 0 .289.206.632.756.522C19.851 20.979 23 16.854 23 12c0-6.077-4.922-11-11-11Z"/></svg>mvp-ai-lab/SpatialArena</a>
+    <a class="hero-pill" href="https://huggingface.co/datasets/mvp-lab/SpatialArena-Dataset">🤗 mvp-lab/SpatialArena-Dataset</a>
+  </div>
+  <aside class="notes">
+    <p>What remains open are large, uncontrolled scenes and long recordings. The toolbox, the data and the leaderboard are all open, so you can evaluate your own model with one command. Thank you.</p>
+  </aside>
+</section>
+
+</div></div>
+
+<nav class="side-nav" id="sideNav" aria-label="Slides"></nav>
+<div class="progress" id="progress"></div>
+<div class="controls">
+  <button class="ctl" id="prevSlide" title="Previous (←)">◀</button>
+  <button class="ctl" id="nextSlide" title="Next (→)">▶</button>
+  <button class="ctl" id="overviewToggle" title="Overview (O)">O</button>
+  <button class="ctl" id="laserToggle" title="Laser pointer (L)">L</button>
+  <button class="ctl" id="fullscreenToggle" title="Fullscreen (F)">F</button>
+  <button class="ctl" id="pdfExport" title="Print / PDF">PDF</button>
+  <button class="ctl" id="captionsToggle" title="Captions: the speaker notes of the current step (C)">CC</button>
+  <button class="ctl" id="presenterOpen" title="Presenter window: notes, next slide, timer (P)">P</button>
+</div>
+<div class="laser-dot" id="laserDot"></div>
+<script src="js/deck.js"></script>
+<script src="js/trajfit.js"></script>
+<script type="module" src="js/hero.js"></script>
+</body>
+</html>
