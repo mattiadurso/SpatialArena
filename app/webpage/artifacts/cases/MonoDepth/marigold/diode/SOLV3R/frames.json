@@ -1,0 +1,67 @@
+{
+ "task": "MonoDepth",
+ "dataset": "marigold",
+ "scene": "diode",
+ "frames": [
+  {
+   "frame": "indoors__scene_00019__scan_00183__00019_00183_indoors_000_010",
+   "gt": "indoors__scene_00019__scan_00183__00019_00183_indoors_000_010.npy",
+   "absrel": 0.05254815460642535,
+   "delta125": 0.9478088221713746
+  },
+  {
+   "frame": "indoors__scene_00020__scan_00186__00020_00186_indoors_160_020",
+   "gt": "indoors__scene_00020__scan_00186__00020_00186_indoors_160_020.npy",
+   "absrel": 0.12289568222170004,
+   "delta125": 0.8511818774529231
+  },
+  {
+   "frame": "indoors__scene_00021__scan_00192__00021_00192_indoors_040_000",
+   "gt": "indoors__scene_00021__scan_00192__00021_00192_indoors_040_000.npy",
+   "absrel": 0.028248957119768374,
+   "delta125": 0.9797829425014312
+  },
+  {
+   "frame": "outdoor__scene_00022__scan_00195__00022_00195_outdoor_310_020",
+   "gt": "outdoor__scene_00022__scan_00195__00022_00195_outdoor_310_020.npy",
+   "absrel": 0.11013971168169402,
+   "delta125": 0.9172712630243597
+  },
+  {
+   "frame": "outdoor__scene_00023__scan_00199__00023_00199_outdoor_030_000",
+   "gt": "outdoor__scene_00023__scan_00199__00023_00199_outdoor_030_000.npy",
+   "absrel": 0.17733812429403245,
+   "delta125": 0.9064241675538123
+  },
+  {
+   "frame": "outdoor__scene_00024__scan_00202__00024_00202_outdoor_340_030",
+   "gt": "outdoor__scene_00024__scan_00202__00024_00202_outdoor_340_030.npy",
+   "absrel": 0.32108689880074665,
+   "delta125": 0.6635714764598795
+  }
+ ],
+ "size": {
+  "height": 480,
+  "width": 640
+ },
+ "depth_range": [
+  1.2104653358459472,
+  45.243677368163986
+ ],
+ "metrics": {
+  "abs_relative_difference": 0.23791243343240726,
+  "squared_relative_difference": 3.614244227900087,
+  "rmse_linear": 3.515699378514243,
+  "rmse_log": 0.2587737469755679,
+  "log10": 0.058462833996887884,
+  "delta103_acc": 0.4796370857338028,
+  "delta125_acc": 0.8505125114796169,
+  "delta125_2_acc": 0.9243913383794775,
+  "delta125_3_acc": 0.9553036015791839,
+  "i_rmse": 0.626207708087575,
+  "silog_rmse": 25.050859936859727,
+  "absrel_percent": 23.79124334324075,
+  "delta103_percent": 47.963708573380195,
+  "delta125_percent": 85.05125114796188
+ }
+}
