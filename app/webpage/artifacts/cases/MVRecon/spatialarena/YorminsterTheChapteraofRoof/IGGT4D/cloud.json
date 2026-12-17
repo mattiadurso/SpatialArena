@@ -1,0 +1,33 @@
+{
+ "task": "MVRecon",
+ "dataset": "spatialarena",
+ "scene": "YorminsterTheChapteraofRoof",
+ "points": 60000,
+ "fused_points": 337645605,
+ "confidence": false,
+ "bounds": [
+  [
+   -6.043030199065966,
+   -11.621455438367954,
+   -5.421587879446154
+  ],
+  [
+   22.073320747937487,
+   16.44449685145405,
+   21.047483698728477
+  ]
+ ],
+ "error_percentiles": {
+  "50": 0.8364240640514842,
+  "90": 2.6739749001600868
+ },
+ "eval_threshold": 0.05,
+ "metrics": {
+  "accuracy": 1.1789300401492315,
+  "completion": 0.3339420333920475,
+  "overall": 0.7564360367706395,
+  "precision": 0.032381565455450026,
+  "recall": 0.4126447148789377,
+  "fscore": 0.06005075401235953
+ }
+}

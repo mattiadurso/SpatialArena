@@ -360,7 +360,14 @@ export class ReconstructionCompare {
         if (result) await this.addMethods(result.scene, result.methods);
     }
 
-    async addMethods(scene, methods) {
+    // One call at a time: each checks which methods are already loaded before awaiting their files, so two
+    // overlapping calls (the default scene's restore and an Add, say) would otherwise load a method twice.
+    addMethods(scene, methods) {
+        this.addQueue = (this.addQueue || Promise.resolve()).catch(() => {}).then(() => this.loadMethods(scene, methods));
+        return this.addQueue;
+    }
+
+    async loadMethods(scene, methods) {
         const sameScene = this.scene && this.scene.dataset_key === scene.dataset_key && this.scene.scene === scene.scene;
         const hint = this.root.querySelector('[data-role="hint"]');
         hint.hidden = false;

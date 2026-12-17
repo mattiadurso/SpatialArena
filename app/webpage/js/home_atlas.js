@@ -63,7 +63,7 @@
     const ATTRS = [['I', 'Indoor'], ['O', 'Outdoor'], ['A', 'Aerial'], ['Obj', 'Object-centric'], ['D', 'Dynamic'], ['Syn', 'Synthetic'], ['Web', 'Internet photos'], ['Long', 'Long (10k+)', '10k+ frame recordings']];  // [key, label, prose]
     const FAMILIES = [
       { name: 'Feed-forward 3D/4D', color: '--primary', desc: 'Cameras, depth, and point maps in one pass; all five tasks.',
-        models: ['DUST3R', 'MAST3R', 'POW3R', 'CUT3R', 'FAST3R', 'VGGT', 'FASTVGGT', 'VGGT_OMEGA', 'ROBUSTVGGT', 'OMNIVGGT', 'PI3_X', 'DA3-L', 'DA3-G', 'DA3-NGL', 'AMB3R', 'MAPANYTHING', 'DEJAVIEW', 'COME', 'IGGT', 'IGGT4D'],
+        models: ['DUST3R', 'MAST3R', 'POW3R', 'CUT3R', 'FAST3R', 'VGGT', 'FASTVGGT', 'VGGT_OMEGA', 'ROBUSTVGGT', 'OMNIVGGT', 'PI3_X', 'DA3-L', 'DA3-G', 'DA3-NGL', 'AMB3R', 'MAPANYTHING', 'DEJAVIEW', 'COME', 'IGGT', 'IGGT4D', 'SOLV3R', 'PI4', 'LOOPMAP'],
         prior: ['DA3-NGL', 'PI3_X', 'MAPANYTHING', 'OMNIVGGT'] },
       { name: 'Monocular depth', color: '--sky', desc: 'Affine-invariant and metric depth specialists.',
         models: ['MARIGOLD', 'MARIGOLD_V1_1', 'MARIGOLD_V2', 'LOTUS_D', 'MOGE', 'MOGE2', 'MOGE3', 'DEPTH_PRO', 'DEPTH_PRO_2_H', 'UNIDEPTH_V2', 'INFINIDEPTH'], prior: [] },

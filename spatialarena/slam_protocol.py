@@ -166,6 +166,9 @@ H200_FRAME_BUDGET: dict[str, float | None] = {
     "POW3R": None,
     # Not measured yet.
     "IGGT4D": None,
+    "LOOPMAP": None,
+    "SOLV3R": None,
+    "PI4": None,
 }
 
 # Not evaluated on the SLAM track: GENCEPTION_POSE (always resamples to 81
@@ -176,16 +179,27 @@ EXCLUDED_METHODS = frozenset({"GENCEPTION_POSE"})
 # Run on the short and long ranges although their budget is below the short
 # range's longest input (or unknown); not on the large range (3,821 to 18,846
 # frames per sequence), where they run out of memory.
-ATTEMPTED_SHORT_AND_LONG = frozenset(
-    {"MAPANYTHING", "MAST3R", "DEJAVIEW", "DUST3R", "POW3R", "IGGT4D"})
+ATTEMPTED_SHORT_AND_LONG = frozenset({
+    "MAPANYTHING", "MAST3R", "DEJAVIEW", "DUST3R", "POW3R", "IGGT4D", "LOOPMAP",
+    "SOLV3R", "PI4"
+})
+
+# Not measured yet and attempted on every range, the large one included: a
+# sequence that does not fit fails with its cause like any other attempt.
+ATTEMPTED_ALL_RANGES = frozenset({"LOOPMAP", "SOLV3R", "PI4"})
 
 # Per range: methods run on it although their budget is below its longest input
 # (see the module docstring). Every sequence is attempted and failures are
 # recorded, never skipped up front.
 BEYOND_BUDGET_ATTEMPTS: dict[str, frozenset[str]] = {
-    "short": ATTEMPTED_SHORT_AND_LONG,
-    "long": ATTEMPTED_SHORT_AND_LONG,
-    "large": frozenset({"LOGER", "R3", "ZIPMAP", "SCAL3R"}),
+    "short":
+        ATTEMPTED_SHORT_AND_LONG,
+    "long":
+        ATTEMPTED_SHORT_AND_LONG,
+    # LoopMap, Solv3R and Pi4 (budgets not measured yet) are attempted on the
+    # large range too, every sequence's failure recorded with its cause.
+    "large":
+        frozenset({"LOGER", "R3", "ZIPMAP", "SCAL3R"}) | ATTEMPTED_ALL_RANGES,
 }
 
 # Primary trajectory alignment per input track. Sim(3) for both: monocular input

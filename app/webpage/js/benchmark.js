@@ -116,6 +116,21 @@ const benchmarkMethodInfo = {
         venue: "arXiv 2026",
         links: [["Code", "https://github.com/lifuguan/IGGT4D"], ["Paper", "https://arxiv.org/abs/2607.19228"]],
     },
+    SOLV3R: {
+        released: "2026-11",
+        venue: "arXiv 2026",
+        links: [["Project", "https://ubc-vision.github.io/solv3r/"], ["Paper", "https://arxiv.org/abs/2611.02857"]],
+    },
+    PI4: {
+        released: "2026-11",
+        venue: "arXiv 2026",
+        links: [["Project", "https://yyfz.github.io/pi4"], ["Paper", "https://arxiv.org/abs/2611.23144"]],
+    },
+    LOOPMAP: {
+        released: "2026-12",
+        venue: "arXiv 2026",
+        links: [["Project", "https://facebookresearch.github.io/loopmap/"], ["Paper", "https://arxiv.org/abs/2612.10865"]],
+    },
     POW3R: {
         released: "2025-03",
         venue: "CVPR 2025",
@@ -2706,6 +2721,9 @@ function fallbackBenchmarkMethodLabel(method) {
         OMNIVGGT: "OmniVGGT",
         PI3: "Pi3",
         PI3_X: "Pi3X",
+        PI4: "π⁴",
+        LOOPMAP: "LoopMap",
+        SOLV3R: "Solv3R",
         POW3R: "Pow3R",
         QWEN3_VL: "Qwen3-VL",
         ROBUSTVGGT: "RobustVGGT",

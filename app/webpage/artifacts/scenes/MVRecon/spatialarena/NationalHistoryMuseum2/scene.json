@@ -1,0 +1,26 @@
+{
+ "task": "MVRecon",
+ "dataset": "spatialarena",
+ "scene": "NationalHistoryMuseum2",
+ "gt_points": 60000,
+ "bounds": [
+  [
+   -16.603761672973633,
+   -53.10945510864258,
+   -1.4375323057174683
+  ],
+  [
+   86.74764251708984,
+   79.24432373046875,
+   42.3332633972168
+  ]
+ ],
+ "error": {
+  "colormap": "turbo",
+  "vmin": 0.0,
+  "vmax": 0.5,
+  "eval_threshold": 0.25,
+  "label": "distance to the nearest GT point"
+ },
+ "gt_colors": true
+}

@@ -34,6 +34,9 @@ DEFAULT_BENCHMARK_PYTHON=$HOME/anaconda3/envs/si_bench/bin/python
 # tensorflow actively kept OUT of its env, so it can't share si_bench even
 # though nothing else here forces it apart.
 GENCEPTION_BENCHMARK_PYTHON=$HOME/anaconda3/envs/genception/bin/python
+# Pi4 pins torch 2.12.1 (cu126) and FlexGEMM, which si_bench's torch 2.6 cannot host
+# (scripts/slurm/build_pi4_env.sh); only its inference runs there (INFER_PYTHON below).
+PI4_BENCHMARK_PYTHON=$HOME/anaconda3/envs/pi4/bin/python
 PYTHON=${PYTHON:-$DEFAULT_BENCHMARK_PYTHON}
 BENCHMARK_AUX_ROOT=${BENCHMARK_AUX_ROOT:-${SPATIALARENA_ROOT:-$HOME/spatialarena}/benchmarks}
 BENCHMARK_ROOT=${BENCHMARK_ROOT:-$BENCHMARK_AUX_ROOT}
@@ -65,6 +68,12 @@ METHOD=${METHOD:-}
 BENCHMARK_TRACK=${BENCHMARK_TRACK:-rgb}
 if { [ "$METHOD" = "GENCEPTION_DEPTH" ] || [ "$METHOD" = "GENCEPTION_POSE" ]; } && [ "$PYTHON" = "$DEFAULT_BENCHMARK_PYTHON" ] && [ -x "$GENCEPTION_BENCHMARK_PYTHON" ]; then
     PYTHON=$GENCEPTION_BENCHMARK_PYTHON
+fi
+# The model's own inference call may run in another env than the rest of the engine (evaluation, planning):
+# PI4 needs its own torch, but its env does not carry the evaluators' stack.
+INFER_PYTHON=${INFER_PYTHON:-$PYTHON}
+if { [ "$METHOD" = "PI4" ] || [ "$METHOD" = "PI_4" ]; } && [ "$INFER_PYTHON" = "$DEFAULT_BENCHMARK_PYTHON" ] && [ -x "$PI4_BENCHMARK_PYTHON" ]; then
+    INFER_PYTHON=$PI4_BENCHMARK_PYTHON
 fi
 # torch.compile / Triton build kernels with $CC / $CXX (default: gcc / g++ on PATH). The compute nodes' system gcc
 # cannot find its linker ("collect2: fatal error: cannot find 'ld'"), so use the conda GCC that si_bench ships
@@ -287,6 +296,14 @@ if ! [[ "$CASE_PARALLELISM" =~ ^[0-9]+$ ]] || [ "$CASE_PARALLELISM" -lt 1 ]; the
     exit 2
 fi
 export CASE_PARALLELISM
+
+# KD-tree query workers per MVRecon case: the job's CPUs shared among the
+# concurrent cases (at least 1). MVRECON_METRIC_WORKERS overrides it.
+mvrecon_metric_workers() {
+    local cpus=${SLURM_CPUS_PER_TASK:-1}
+    local workers=$(( cpus / CASE_PARALLELISM ))
+    echo $(( workers > 0 ? workers : 1 ))
+}
 
 EXP_NAME=${EXP_NAME:-benchmark_sampled_${METHOD_ID}_${SLURM_JOB_ID:-manual}}
 REPORT_DIR=${REPORT_DIR:-$BENCHMARK_EVAL_ROOT/reports/benchmark_sampled_reports/$EXP_NAME/$METHOD_ID}
@@ -920,7 +937,7 @@ depth_only_exports_poses() {
         *) return 1 ;;
     esac
     case "$METHOD" in
-        PI3_X|MAPANYTHING|OMNIVGGT|DA3-L|DA3-G|DA3-NGL|COME|CUT3R|FAST3R|FASTVGGT|VGGT|VGGT_OMEGA|DEJAVIEW|IGGT|IGGT4D|POW3R|DUST3R|MAST3R|AMB3R|ROBUSTVGGT)
+        PI3_X|MAPANYTHING|OMNIVGGT|DA3-L|DA3-G|DA3-NGL|COME|CUT3R|FAST3R|FASTVGGT|VGGT|VGGT_OMEGA|DEJAVIEW|IGGT|IGGT4D|POW3R|DUST3R|MAST3R|AMB3R|ROBUSTVGGT|LOOPMAP|SOLV3R|PI4|PI_4)
             return 0
             ;;
     esac
@@ -1231,7 +1248,7 @@ run_inference_once() {
     # on its own). Model-specific settings come from the environment (GENCEPTION_*, COME_MODEL, ...; exported
     # above).
     cmd=(
-        "$PYTHON" scripts/inference/run_model.py --engine
+        "$INFER_PYTHON" scripts/inference/run_model.py --engine
         --model "$METHOD"
         --data_path "$data_path"
         --output_path "$output_path"
@@ -1336,7 +1353,8 @@ run_inference_once() {
         cmd+=(--spatial_policy "$SPATIAL_POLICY")
     fi
 
-    MPLCONFIGDIR=$BENCHMARK_TMP_ROOT/matplotlib-cache "${cmd[@]}"
+    # BENCHMARK_TASK: methods with a task-specific protocol read it (LoopMap's and Solv3R's SLAM settings).
+    BENCHMARK_TASK=$canonical_task MPLCONFIGDIR=$BENCHMARK_TMP_ROOT/matplotlib-cache "${cmd[@]}"
 }
 
 verify_case() {
@@ -1386,7 +1404,7 @@ evaluate_case() {
         MVRecon)
             "$PYTHON" -m spatialarena.eval.mvrecon_evaluator \
                 --spatialarena_backend "${SPATIALARENA_MVRECON_BACKEND:-tsdf}" \
-                --metric_workers "${MVRECON_METRIC_WORKERS:-1}" \
+                --metric_workers "${MVRECON_METRIC_WORKERS:-$(mvrecon_metric_workers)}" \
                 --metric_chunk_points "${MVRECON_METRIC_CHUNK_POINTS:-262144}" \
                 --benchmark_root "$BENCHMARK_ROOT" \
                 --experiment_root "$EXP_ROOT" \

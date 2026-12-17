@@ -18,14 +18,15 @@ artifacts/, which the comparison modes read instead
     artifacts/README.md
         What is included, and each source dataset's license.
 
-Per scene it keeps the task's `top_methods` best-ranked methods (the
-leaderboard's task ranks, from data/results_live.json if present, else
-data/results.json) that have viewer assets for the scene, plus the task's
-`extra_methods`. Sizes are capped: depth scenes keep `frames` frames
-(`spread` evenly over the scene, or the `first` ones, so a video still
-plays), MVRecon clouds a random subset of `points` (GT: `gt_points`) points,
-and trajectory thumbnails are re-encoded at `thumbnail_width`. The export
-fails if the folder exceeds `max_total_mb`.
+Per scene it keeps the `top_methods` best-ranked methods (the scene entry's
+own `top_methods` if set, else the config's; ranks are the leaderboard's task
+ranks, from data/results_live.json if present, else data/results.json) that
+have viewer assets for the scene, plus the task's `extra_methods`. Sizes are
+capped: depth scenes keep `frames` frames (`spread` evenly over the scene, or
+the `first` ones, so a video still plays), MVRecon clouds a random subset of
+`points` (GT: `gt_points`) points, and trajectory thumbnails are re-encoded at
+`thumbnail_width` (a scene entry's own `thumbnail_width` overrides it). The
+export fails if the folder exceeds `max_total_mb`.
 
     python app/webpage/python/export_release_artifacts.py \
         --eval-root /path/to/_evaluation
@@ -110,12 +111,16 @@ def task_rankings(data_dir: pathlib.Path) -> dict[str, list[str]]:
     return order
 
 
-def pick_methods(entry: dict, task: str, order: dict[str, list[str]],
-                 config: dict, eval_root: pathlib.Path) -> list[dict]:
+def pick_methods(entry: dict,
+                 task: str,
+                 order: dict[str, list[str]],
+                 config: dict,
+                 eval_root: pathlib.Path,
+                 top_methods: int | None = None) -> list[dict]:
     """Returns the method entries of a scene to release.
 
-    These are the config's `top_methods` best-ranked methods that have viewer
-    assets for the scene, then the task's `extra_methods`.
+    These are the `top_methods` best-ranked methods that have viewer assets
+    for the scene (default: the config's), then the task's `extra_methods`.
 
     Args:
         entry: The scene's viewer index entry.
@@ -123,6 +128,8 @@ def pick_methods(entry: dict, task: str, order: dict[str, list[str]],
         order: The ranked method IDs by task (see `task_rankings`).
         config: The release config.
         eval_root: The eval root the entries' paths are relative to.
+        top_methods: The scene's own count (its config entry's
+            `top_methods`), or None for the config's.
 
     Returns:
         The picked method entries.
@@ -136,7 +143,7 @@ def pick_methods(entry: dict, task: str, order: dict[str, list[str]],
         available[method]
         for method in order.get(task, [])
         if method in available
-    ][:config["top_methods"]]
+    ][:top_methods or config["top_methods"]]
     for method in config.get("extra_methods", {}).get(task, []):
         if method in available and available[method] not in picked:
             picked.append(available[method])
@@ -530,7 +537,8 @@ def main(argv: list[str] | None = None) -> None:
         task = scene["task"]
         kind = KIND_OF_TASK[task]
         entry = _index_entry(indexes, kind, scene)
-        methods = pick_methods(entry, task, order, config, eval_root)
+        methods = pick_methods(entry, task, order, config, eval_root,
+                               scene.get("top_methods"))
         if not methods:
             raise SystemExit(f"{task} {scene['dataset_key']}/{scene['scene']}: "
                              "no method has viewer assets")
@@ -546,8 +554,14 @@ def main(argv: list[str] | None = None) -> None:
             result = export_recon(entry, methods, eval_root, staging, rel,
                                   config["caps"][task])
         else:
+            # A scene's own thumbnail_width (long SLAM sequences) overrides
+            # the caps'.
+            scene_config = dict(config)
+            if scene.get("thumbnail_width"):
+                scene_config["caps"] = dict(
+                    config["caps"], thumbnail_width=scene["thumbnail_width"])
             result = export_trajectories(entry, methods, eval_root, staging,
-                                         rel, config)
+                                         rel, scene_config)
         released[kind].append(result)
         key = rel
         sizes[key] = folder_size(staging) - before

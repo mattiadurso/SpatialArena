@@ -1,0 +1,68 @@
+{
+ "task": "MonoDepth",
+ "dataset": "spatialarena",
+ "scene": "CambridgeRalishLibrary",
+ "frames": [
+  {
+   "frame": "cam0__img0_000024",
+   "gt": "cam0__img0_000024.npy",
+   "absrel": 0.14630260126705882,
+   "delta125": 0.7780495285546574
+  },
+  {
+   "frame": "cam0__img0_000741",
+   "gt": "cam0__img0_000741.npy",
+   "absrel": 0.05974532834011081,
+   "delta125": 0.9375508368947606
+  },
+  {
+   "frame": "cam1__img1_000249",
+   "gt": "cam1__img1_000249.npy",
+   "absrel": 0.08213645327913346,
+   "delta125": 0.8649628109610714
+  },
+  {
+   "frame": "cam1__img1_000739",
+   "gt": "cam1__img1_000739.npy",
+   "absrel": 0.11790959720012027,
+   "delta125": 0.7763023291370507
+  },
+  {
+   "frame": "cam2__img2_000438",
+   "gt": "cam2__img2_000438.npy",
+   "absrel": 0.10340478379648267,
+   "delta125": 0.8671140184777434
+  },
+  {
+   "frame": "cam2__img2_001018",
+   "gt": "cam2__img2_001018.npy",
+   "absrel": 0.21462229749568065,
+   "delta125": 0.7321523262966921
+  }
+ ],
+ "size": {
+  "height": 518,
+  "width": 640
+ },
+ "depth_range": [
+  0.4694559192657471,
+  10.731846008300781
+ ],
+ "metrics": {
+  "abs_relative_difference": 0.13516561967272595,
+  "squared_relative_difference": 0.161969387591046,
+  "rmse_linear": 0.9209880629785832,
+  "rmse_log": 0.2237593265195617,
+  "log10": 0.06082141535881687,
+  "delta103_acc": 0.2904006255650439,
+  "delta125_acc": 0.8101055025622341,
+  "delta125_2_acc": 0.927603953496858,
+  "delta125_3_acc": 0.9707348927280904,
+  "i_rmse": 0.2303993692429455,
+  "silog_rmse": 21.828334975273307,
+  "absrel_percent": 13.51656196727259,
+  "delta103_percent": 29.040062556504378,
+  "delta125_percent": 81.01055025622334,
+  "mae_normal_deg": 24.518072323235405
+ }
+}

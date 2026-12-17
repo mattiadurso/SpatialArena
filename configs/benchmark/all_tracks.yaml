@@ -43,7 +43,11 @@ datasets:
   - {task: MVRecon, dataset: nrgbd}
   - {task: MVRecon, dataset: scannetpp}
   - {task: MVRecon, dataset: tanks_and_temples}
-  - {task: MVRecon, dataset: spatialarena}
+  # SpatialArena MVRecon is scored by direct backprojection, not TSDF fusion (docs/evaluation.md).
+  # ~200M backprojected points per scene: up to ~55 GB and hours of nearest-neighbour queries per scene,
+  # run on all the job's CPUs (MVRECON_METRIC_WORKERS defaults to CPUs / CASE_PARALLELISM).
+  - {task: MVRecon, dataset: spatialarena, env: {SPATIALARENA_MVRECON_BACKEND: direct_backprojection},
+     slurm_resources: {eval: {mem: 128G, cpus-per-task: 8}}}
   - {task: SfM, dataset: dtu}
   - {task: SfM, dataset: eth3d}
   - {task: SfM, dataset: hiroom}
@@ -76,6 +80,9 @@ models:
   - {name: CUT3R, track: rgb, env: {SPATIAL_POLICY: shared}}
   - {name: FAST3R, track: rgb}
   - {name: VGGT_OMEGA, track: rgb, env: {SPATIAL_POLICY: shared-pad}}
+  - {name: LOOPMAP, track: rgb, env: {SPATIAL_POLICY: shared-pad}}
+  - {name: SOLV3R, track: rgb}
+  - {name: PI4, track: rgb}
   - {name: MAPANYTHING, track: rgb}
   - {name: MAPANYTHING, track: rgb_depth}
   - {name: MAPANYTHING, track: rgb_cameras}

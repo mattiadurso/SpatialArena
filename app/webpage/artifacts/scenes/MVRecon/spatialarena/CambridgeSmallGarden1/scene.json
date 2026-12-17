@@ -1,0 +1,26 @@
+{
+ "task": "MVRecon",
+ "dataset": "spatialarena",
+ "scene": "CambridgeSmallGarden1",
+ "gt_points": 60000,
+ "bounds": [
+  [
+   -61.690528869628906,
+   -64.10951232910156,
+   -1.2813642024993896
+  ],
+  [
+   60.852725982666016,
+   64.90558624267578,
+   16.83053970336914
+  ]
+ ],
+ "error": {
+  "colormap": "turbo",
+  "vmin": 0.0,
+  "vmax": 0.5,
+  "eval_threshold": 0.25,
+  "label": "distance to the nearest GT point"
+ },
+ "gt_colors": true
+}

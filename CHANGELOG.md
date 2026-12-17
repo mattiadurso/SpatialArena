@@ -6,6 +6,26 @@ SpatialArena changes. The history before the split is in FeedForward-Benchmark's
 
 ### Added
 
+- Three methods, on the `rgb` track of every task (MonoDepth, VideoDepth, SfM, SLAM, MVRecon):
+  - `LOOPMAP` (facebookresearch/loopmap): VGGT-Omega looped at test time with adaptive stopping. Its weights are
+    gated (`facebook/loopmap`): the HF account needs access.
+  - `SOLV3R` (ubc-vision/solv3r): a looped Transformer solving all views offline (16 calls, cameras fitted to the
+    predicted rays, as in its offline benchmark).
+  - `PI4` (yyfz/Pi4): geometry heads only, metric scale applied, intrinsics fitted to its camera-frame points. It
+    needs torch 2.12.1, so its inference runs in its own `pi4` env (`scripts/slurm/build_pi4_env.sh`); the engine's
+    new `INFER_PYTHON` picks it, and evaluation stays in `si_bench`.
+  Each is restored to the source images from its own loader's resize. On SLAM they are attempted on every range,
+  the large one included. LoopMap follows its paper's SLAM protocol (memory-efficient inference with host offload
+  above 1M patches, every second frame above 2.0M patches with interpolated poses), and Solv3R runs its official
+  streaming solver (`L8`) there. The engine passes the case's task to inference as `BENCHMARK_TASK`.
+- Config dataset entries take an `env` mapping, applied to every model run on that dataset (a model's own `env` wins).
+  `full_mvrecon.yaml` and `all_tracks.yaml` use it to score SpatialArena MVRecon by direct backprojection
+  (`SPATIALARENA_MVRECON_BACKEND: direct_backprojection`); the engine default stays TSDF.
+- `models.utils`: `pure_resize_transforms` (moved from `pi3.py`), `patch_grid_crop_transforms` and
+  `intrinsics_from_camera_points`.
+
+### Added
+
 - Issue forms (`.github/ISSUE_TEMPLATE/`): a bug report that asks for the area, the steps, the logs, the job system
   and the environment, a results question for leaderboard numbers, and a feature request; blank issues are off, and
   model submissions are pointed to the submission guide. `python -m spatialarena.collect_env` prints the environment
