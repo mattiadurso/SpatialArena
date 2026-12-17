@@ -2,11 +2,16 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """LoopMap (facebookresearch/loopmap): VGGT-Omega looped at test time.
 
-The images go through LoopMap's own loader (EXIF orientation, bicubic resize
-of the long side to --resolution, each side rounded half up to a multiple of
-the 16-pixel patch, no crop or padding), so depth and intrinsics are restored
-to each source image. On the SLAM protocol's fixed-size inputs the frames are
-only center-cropped to the patch grid. The loop stops adaptively (LoopMap's
+LoopMap is VGGT-Omega looped at test time, so its input is built exactly
+as for VGGT-Omega (vggt_omega.preprocess_vggt_omega), with the same
+--spatial_policy choices: "legacy" pads the images to a
+--image_load_resolution square on disk, keeping their aspect ratio, and loads
+them with VGGT-Omega's own loader (--preprocess_mode, 16-pixel patches); the
+"shared-*" policies use the benchmark's resize and restore depth and
+intrinsics to each source image (depth-only; the benchmark configs set
+shared-pad for LoopMap, as for VGGT-Omega). On the SLAM protocol's
+fixed-size inputs the frames are only center-cropped to the patch grid. Cameras, depth and the depth-unprojected
+points come from LoopMap's result. The loop stops adaptively (LoopMap's
 latent-token rule, at most --max_steps passes); its primary result is
 exported. LoopMap predicts no confidence.
 
@@ -27,6 +32,7 @@ import os
 from spatialarena.models import base
 from spatialarena.models import registry
 from spatialarena.models import utils
+from spatialarena.models import vggt_omega as omega_adapter
 
 PATCH_SIZE = 16
 # LoopMap's SLAM protocol (paper appendix M).
@@ -43,6 +49,28 @@ def slam_keyframe_stride(num_frames: int, patches_per_frame: int) -> int:
     return 1
 
 
+def load_vggt_omega_loader():
+    """Returns VGGT-Omega's `load_and_preprocess_images`.
+
+    Loaded from VGGT-Omega's code (VGGT_OMEGA_CODE_PATH, else
+    $METHOD_CODE_ROOT/vggt-omega) as a single module: it needs only NumPy,
+    PyTorch, Pillow and torchvision, which LoopMap's environment has.
+    """
+    # pylint: disable=import-outside-toplevel
+    import importlib.util
+    import pathlib
+
+    code = os.environ.get("VGGT_OMEGA_CODE_PATH") or base.expand_code_root(
+        "$METHOD_CODE_ROOT/vggt-omega")
+    path = pathlib.Path(code) / "vggt_omega" / "utils" / "load_fn.py"
+    if not path.is_file():
+        raise FileNotFoundError(f"VGGT-Omega loader not found: {path}")
+    spec = importlib.util.spec_from_file_location("vggt_omega_load_fn", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.load_and_preprocess_images
+
+
 @registry.register_model
 class LoopMap(base.BaseModel):
     """LoopMap."""
@@ -53,9 +81,10 @@ class LoopMap(base.BaseModel):
     code_packages = ("loopmap",)
     ckpt_env = "LOOPMAP_CKPT_PATH"
     ckpt_default = "facebook/loopmap"
-    uses_image_load_resolution = False
-    resolution_help = "Long side of the model input (LoopMap's long_side)."
+    resolution_help = "Model resolution, as for VGGT-Omega."
     default_resolution = 512
+    default_image_load_resolution = 512
+    spatial_policies = ("legacy", *omega_adapter.SHARED_POLICIES)
     batch_size_from_env = True
     requires_cuda = True
 
@@ -73,10 +102,26 @@ class LoopMap(base.BaseModel):
             default=500,
             help=("Run LoopMap's MemoryEfficientInference from this many "
                   "views on (0: never)."))
+        # VGGT-Omega's preprocessing options (vggt_omega.py).
+        parser.add_argument(
+            "--internal_resolution",
+            type=int,
+            default=0,
+            help="Model resolution (0: nearest patch-compatible size).")
+        parser.add_argument("--patch_size",
+                            type=int,
+                            default=PATCH_SIZE,
+                            help="Patch size of the network.")
+        parser.add_argument("--preprocess_mode",
+                            choices=("balanced", "max_size"),
+                            default="balanced",
+                            help="Mode of VGGT-Omega's own image loader.")
 
     def __init__(self, args):
         super().__init__(args)
-        self.load_images = None
+        self.internal_resolution = omega_adapter.resolve_internal_resolution(
+            args)
+        self.omega_loader = None
         self.memory_efficient_cls = None
         self.loopmap_slam = None
         self.steps = []
@@ -87,30 +132,34 @@ class LoopMap(base.BaseModel):
         import loopmap
         from loopmap import slam as loopmap_slam
 
-        self.load_images = loopmap.load_images
+        self.omega_loader = load_vggt_omega_loader()
         self.memory_efficient_cls = loopmap.MemoryEfficientInference
         self.loopmap_slam = loopmap_slam
         return loopmap.LoopMapper.from_pretrained(self.args.ckpt_path,
                                                   device=device)
 
     def preprocess(self, image_paths, batch_index=None):
-        if utils.fixed_input_size(image_paths):
-            images = utils.load_patch_grid_tensor(image_paths, PATCH_SIZE)
-            transforms = utils.patch_grid_crop_transforms(
-                image_paths, PATCH_SIZE)
-        else:
-            # "stretch": frames of another aspect ratio take the first one's
-            # grid instead of failing, as in the other methods' loaders.
-            images = self.load_images(image_paths,
-                                      long_side=self.args.resolution,
-                                      patch_size=PATCH_SIZE,
-                                      resize_policy="stretch")
-            transforms = utils.pure_resize_transforms(
-                image_paths, (images.shape[-1], images.shape[-2]),
-                exif_transpose=True,
-                policy="loopmap_resize_patch16")
+        suffix = ""
+        if batch_index is not None:
+            suffix = f"_batch_{batch_index:04d}"
+        data, transforms = omega_adapter.preprocess_vggt_omega(
+            image_paths,
+            args=self.args,
+            device=self.device,
+            load_and_preprocess_images=self.omega_loader,
+            internal_resolution=self.internal_resolution,
+            batch_suffix=suffix,
+        )
+        images = data["images"]
         utils.record_model_input(images.shape[-1], images.shape[-2])
-        return base.ModelInput(image_paths, images, transforms, batch_index)
+        scratch_dirs = []
+        if data["resized_dir"] is not None:
+            scratch_dirs.append(data["resized_dir"])
+        return base.ModelInput(image_paths=image_paths,
+                               data=images,
+                               transforms=transforms,
+                               batch_index=batch_index,
+                               scratch_dirs=scratch_dirs)
 
     def forward(self, inputs):
         images = inputs.data
@@ -176,7 +225,11 @@ class LoopMap(base.BaseModel):
 
     def metrics_extra(self, depth_only, images_per_run=None):
         extra = super().metrics_extra(depth_only, images_per_run)
-        extra["patch_size"] = PATCH_SIZE
+        extra["patch_size"] = self.args.patch_size
+        extra["preprocess_mode"] = self.args.preprocess_mode
+        extra["image_load_resolution"] = self.args.image_load_resolution
+        extra["internal_resolution"] = self.internal_resolution
+        extra["resized_input"] = True
         extra["max_steps"] = self.args.max_steps
         extra["refinement_steps"] = self.steps
         if self.slam_strides:

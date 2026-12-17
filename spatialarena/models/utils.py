@@ -1045,6 +1045,39 @@ def source_image_size(image_path: str | pathlib.Path,
         return image.size
 
 
+def mixed_aspect_ratios(image_paths: list[str],
+                        exif_transpose: bool = True,
+                        rel_tol: float = 0.01) -> bool:
+    """Returns whether the images' aspect ratios differ by more than `rel_tol`.
+
+    Stacking such images on one model grid would stretch some of them, as on
+    unordered internet photos (IMC).
+    """
+    import math  # pylint: disable=import-outside-toplevel
+
+    ratios = []
+    for path in image_paths:
+        width, height = source_image_size(path, exif_transpose=exif_transpose)
+        ratios.append(width / height)
+    return any(not math.isclose(ratio, ratios[0], rel_tol=rel_tol)
+               for ratio in ratios[1:])
+
+
+def pad_mixed_aspect_inputs(image_paths: list[str], output_dir: pathlib.Path,
+                            size: int) -> list[str] | None:
+    """Pads images of mixed aspect ratios to one square, else returns None.
+
+    The copies keep each image's aspect ratio on a black `size` square
+    (materialize_resized_images), the way VGGT-Omega's adapter feeds its
+    loader, so a loader that resizes every image to one grid no longer
+    stretches them. Their cameras are at the square grid (no restorable
+    transform), like VGGT-Omega's.
+    """
+    if not mixed_aspect_ratios(image_paths):
+        return None
+    return materialize_resized_images(image_paths, output_dir, size)
+
+
 def pure_resize_transforms(image_paths: list[str],
                            target_wh: tuple[int, int],
                            *,

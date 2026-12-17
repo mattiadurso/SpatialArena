@@ -24,6 +24,7 @@ frame's depth on arrival.
 from __future__ import annotations
 
 import os
+import pathlib
 
 from spatialarena.models import base
 from spatialarena.models import registry
@@ -86,18 +87,36 @@ class Solv3R(base.BaseModel):
             transforms = utils.patch_grid_crop_transforms(
                 image_paths, PATCH_SIZE)
         else:
-            width, height = utils.source_image_size(image_paths[0],
+            padded = utils.pad_mixed_aspect_inputs(
+                image_paths, self._padded_dir(batch_index),
+                self.args.resolution)
+            sources = padded or image_paths
+            width, height = utils.source_image_size(sources[0],
                                                     exif_transpose=True)
             size = self.solv3r["model_size"](height,
                                              width,
                                              long_side=self.args.resolution)
-            images = self.solv3r["load_images"](image_paths, size=size)
-            transforms = utils.pure_resize_transforms(
-                image_paths, (images.shape[-1], images.shape[-2]),
-                exif_transpose=True,
-                policy="solv3r_resize_patch14")
+            images = self.solv3r["load_images"](sources, size=size)
+            if padded:
+                transforms = None
+            else:
+                transforms = utils.pure_resize_transforms(
+                    image_paths, (images.shape[-1], images.shape[-2]),
+                    exif_transpose=True,
+                    policy="solv3r_resize_patch14")
         utils.record_model_input(images.shape[-1], images.shape[-2])
-        return base.ModelInput(image_paths, images, transforms, batch_index)
+        scratch = [] if transforms is not None or utils.fixed_input_size(
+            image_paths) else [self._padded_dir(batch_index)]
+        return base.ModelInput(image_paths,
+                               images,
+                               transforms,
+                               batch_index,
+                               scratch_dirs=scratch)
+
+    def _padded_dir(self, batch_index):
+        """Scratch directory of one batch's square-padded inputs."""
+        suffix = "" if batch_index is None else f"_batch_{batch_index:04d}"
+        return pathlib.Path(self.args.output_path) / f"_padded_inputs{suffix}"
 
     def forward(self, inputs):
         images = inputs.data

@@ -1808,8 +1808,11 @@ def fuse_prediction_in_gt_frame(
     if scene_info.dataset.lower() == "scannetpp" and fused_cloud is None:
         keep = gt_bbox_mask(pred_points, gt_points)
         pred_points, pred_colors = pred_points[keep], pred_colors[keep]
+    # SPATIALARENA_MVRECON_GT_REACH_CROP=0 turns the crop below off, matching
+    # the protocol of reports scored before it existed.
     if (scene_info.dataset.lower() == spatialarena.SPATIALARENA and
-            fused_cloud is None and gt_c2w is not None and len(gt_points)):
+            fused_cloud is None and gt_c2w is not None and len(gt_points) and
+            os.environ.get("SPATIALARENA_MVRECON_GT_REACH_CROP", "1") != "0"):
         # The GT cloud is the LiDAR map cropped to what the views see, a few
         # metres around the cameras (ChrispAlley2: 90% of its points within
         # 3.8 m), while predicted depth is fused out to 100 m: correct far

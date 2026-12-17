@@ -19,6 +19,8 @@ scripts/slurm/build_pi4_env.sh).
 
 from __future__ import annotations
 
+import pathlib
+
 import numpy as np
 
 from spatialarena.models import base
@@ -92,6 +94,11 @@ class Pi4(base.BaseModel):
             images = utils.load_patch_grid_tensor(image_paths, PATCH_SIZE)
             transforms = utils.patch_grid_crop_transforms(
                 image_paths, PATCH_SIZE)
+        elif padded := utils.pad_mixed_aspect_inputs(
+                image_paths, self._padded_dir(batch_index),
+                self.args.resolution):
+            images = load_pi4_images(padded, self.args.resolution)
+            transforms = None
         else:
             images = load_pi4_images(image_paths, self.args.resolution)
             transforms = utils.pure_resize_transforms(
@@ -99,7 +106,18 @@ class Pi4(base.BaseModel):
                 exif_transpose=True,
                 policy="pi4_resize_patch16")
         utils.record_model_input(images.shape[-1], images.shape[-2])
-        return base.ModelInput(image_paths, images, transforms, batch_index)
+        scratch = [] if transforms is not None or utils.fixed_input_size(
+            image_paths) else [self._padded_dir(batch_index)]
+        return base.ModelInput(image_paths,
+                               images,
+                               transforms,
+                               batch_index,
+                               scratch_dirs=scratch)
+
+    def _padded_dir(self, batch_index):
+        """Scratch directory of one batch's square-padded inputs."""
+        suffix = "" if batch_index is None else f"_batch_{batch_index:04d}"
+        return pathlib.Path(self.args.output_path) / f"_padded_inputs{suffix}"
 
     def forward(self, inputs):
         import torch  # pylint: disable=import-outside-toplevel

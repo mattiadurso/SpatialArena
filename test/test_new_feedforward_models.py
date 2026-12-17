@@ -233,3 +233,26 @@ def test_solv3r_streams_slam_sequences(monkeypatch):
     assert prediction.depth.shape == (9, 6, 8)
     assert prediction.points.shape == (9, 6, 8, 3)
     assert adapter.streaming
+
+
+def test_pad_mixed_aspect_inputs_pads_only_mixed_ratios(tmp_path):
+    """Mixed aspect ratios are padded to one square; matching ones are not."""
+    from PIL import Image
+
+    from spatialarena.models import utils
+
+    wide = tmp_path / "wide.png"
+    tall = tmp_path / "tall.png"
+    wide2 = tmp_path / "wide2.png"
+    Image.new("RGB", (300, 100), "red").save(wide)
+    Image.new("RGB", (100, 300), "blue").save(tall)
+    Image.new("RGB", (600, 200), "green").save(wide2)
+
+    assert utils.pad_mixed_aspect_inputs([str(wide), str(wide2)],
+                                         tmp_path / "same", 64) is None
+    padded = utils.pad_mixed_aspect_inputs([str(wide), str(tall)],
+                                           tmp_path / "mixed", 64)
+    assert len(padded) == 2
+    for path in padded:
+        with Image.open(path) as image:
+            assert image.size == (64, 64)

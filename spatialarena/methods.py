@@ -392,8 +392,8 @@ METHOD_SPECS: tuple[MethodSpec, ...] = (
         input_resolution=512,
         image_load_resolution=512,
         resolution_source=(
-            "LoopMap's load_images: long side 512, 16-pixel patches "
-            "(README)."),
+            "VGGT-Omega's 512 preprocessing (LoopMap is VGGT-Omega looped "
+            "at test time)."),
         notes=("VGGT-Omega looped at test time with adaptive stopping "
                "(arXiv 2612.10865). Gated weights: the HF account needs "
                "access to facebook/loopmap. No confidence output."),
