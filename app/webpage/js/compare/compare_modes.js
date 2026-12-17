@@ -68,21 +68,29 @@ async function activateMode(mode, state = null) {
     const compareRoot = document.querySelector('.compare-root');
     for (const [name, instance] of Object.entries(instances)) instance.container.hidden = name !== mode;
     if (!instances[mode]) {
+        // Registered before the first await, so a second activation while the mode loads (a tab clicked during
+        // start-up, a double click) waits for this one instead of building a second viewer with the same layers.
         const container = document.createElement('div');
         container.className = `compare-mode compare-mode-${mode}`;
         compareRoot.appendChild(container);
-        try {
-            const ModeClass = await MODES[mode].load();
-            instances[mode] = { container, viewer: new ModeClass(container) };
-        } catch (error) {
-            console.error(error);
-            container.innerHTML = `<div class="benchmark-empty">This comparison mode failed to load: ${error.message}</div>`;
-            instances[mode] = { container, viewer: null };
-            return;
-        }
-        const restore = state?.compare === mode ? state : await defaultState(mode).catch(() => null);
-        if (restore) await instances[mode].viewer.restore?.(restore);
+        const instance = { container, viewer: null };
+        instances[mode] = instance;
+        instance.ready = (async () => {
+            try {
+                const ModeClass = await MODES[mode].load();
+                instance.viewer = new ModeClass(container);
+            } catch (error) {
+                console.error(error);
+                container.innerHTML = `<div class="benchmark-empty">This comparison mode failed to load: ${error.message}</div>`;
+                return;
+            }
+            const restore = state?.compare === mode ? state : await defaultState(mode).catch(() => null);
+            if (restore) await instance.viewer.restore?.(restore);
+        })();
     }
+    await instances[mode].ready;
+    // Another mode may have been picked while this one loaded.
+    if (!document.querySelector(`[data-compare-mode="${mode}"]`)?.classList.contains('active')) return;
     instances[mode].container.hidden = false;
     instances[mode].viewer?.resize?.();
     if (!state) instances[mode].viewer?.afterLayersChanged?.(false);
