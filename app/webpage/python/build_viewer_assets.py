@@ -404,6 +404,10 @@ def backfill_recon(eval_path: pathlib.Path,
     saved = _saved_fused_cloud(fused_point_path)
     if saved is not None and scene_info.dataset.lower() == "dtu":
         saved = _dtu_cloud_in_scene_frame(scene_info, saved)
+    # Fuse the way the case was scored: an evaluation records its backend
+    # (SpatialArena: TSDF or direct backprojection; other datasets: TSDF).
+    backend = ((result.get("fusion_metadata") or
+                {}).get("reconstruction_backend") or "tsdf")
     try:
         fused = mvrecon_evaluator.fuse_prediction_in_gt_frame(
             scene_info,
@@ -411,6 +415,7 @@ def backfill_recon(eval_path: pathlib.Path,
             result.get("reconstruction_protocol", "unposed"),
             protocol,
             fused_cloud=saved,
+            spatialarena_backend=backend,
         )
     except ValueError:
         # A release that shipped the scored cloud but not the predictions

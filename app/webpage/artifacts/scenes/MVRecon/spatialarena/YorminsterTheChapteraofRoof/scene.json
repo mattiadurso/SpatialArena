@@ -1,0 +1,26 @@
+{
+ "task": "MVRecon",
+ "dataset": "spatialarena",
+ "scene": "YorminsterTheChapteraofRoof",
+ "gt_points": 60000,
+ "bounds": [
+  [
+   -1.8203407526016235,
+   -9.79611873626709,
+   -1.0911990404129028
+  ],
+  [
+   18.57151985168457,
+   26.599164962768555,
+   19.308971405029297
+  ]
+ ],
+ "error": {
+  "colormap": "turbo",
+  "vmin": 0.0,
+  "vmax": 0.1,
+  "eval_threshold": 0.05,
+  "label": "distance to the nearest GT point"
+ },
+ "gt_colors": true
+}
